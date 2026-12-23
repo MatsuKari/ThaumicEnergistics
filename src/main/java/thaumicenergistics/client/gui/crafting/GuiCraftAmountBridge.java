@@ -9,11 +9,11 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.mixin.ae2.CraftAmountAccessor;
 import thaumicenergistics.network.PacketHandler;
 import thaumicenergistics.network.packets.PacketCraftRequest;
 import thaumicenergistics.network.packets.PacketOpenGUI;
-import thaumicenergistics.part.PartSharedTerminal;
 
 import java.io.IOException;
 
@@ -23,19 +23,19 @@ import java.io.IOException;
 public class GuiCraftAmountBridge extends GuiCraftAmount {
 
     private final EntityPlayer player;
-    private final PartSharedTerminal part;
+    private final IThEGuiHost host;
 
-    public GuiCraftAmountBridge(EntityPlayer player, PartSharedTerminal part) {
-        super(player.inventory, part);
+    public GuiCraftAmountBridge(EntityPlayer player, IThEGuiHost host) {
+        super(player.inventory, host);
         this.player = player;
-        this.part = part;
+        this.host = host;
     }
 
     @Override
     public void initGui() {
         super.initGui();
 
-        ItemStack icon = part.getRepr();
+        ItemStack icon = host.getRepr();
         if (!icon.isEmpty())
             this.buttonList.add(
                     new GuiTabButton(
@@ -55,11 +55,9 @@ public class GuiCraftAmountBridge extends GuiCraftAmount {
             return;
         }
 
-        String name = part.getRepr().getDisplayName();
+        String name = host.getRepr().getDisplayName();
         if (btn instanceof GuiTabButton && ((GuiTabButton) btn).getMessage().equals(name)) {
-            PacketHandler.sendToServer(
-                    new PacketOpenGUI(
-                            this.part.getGui(), this.part.getLocation().getPos(), this.part.side));
+            PacketHandler.sendToServer(new PacketOpenGUI(this.host.getGui(), this.host));
             return;
         }
 

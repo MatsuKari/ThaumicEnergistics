@@ -24,6 +24,11 @@ The following mods are required for this mod:
 - Thaumcraft
 - Applied Energistics 2
 
+Optional:
+- AE2UEL Wireless Universal Terminal, to combine the wireless terminals of this mod with those of AE2
+
+On Cleanroom, Thaumcraft itself needs the [Scalar Legacy](https://www.curseforge.com/minecraft/mc-mods/scalar-legacy) mod.
+
 This is now currently based off AE2 Extended Life, but regular should still work.
 
 API

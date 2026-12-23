@@ -4,11 +4,17 @@ import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageChannel;
 import appeng.api.storage.data.IAEStack;
+import appeng.api.util.AEPartLocation;
 import appeng.me.GridAccessException;
 
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 
-import thaumicenergistics.container.IThETerminalHost;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.init.ModGUIs;
 import thaumicenergistics.integration.appeng.grid.GridUtil;
 import thaumicenergistics.item.ItemPartBase;
@@ -16,7 +22,7 @@ import thaumicenergistics.item.ItemPartBase;
 /**
  * @author BrockWS
  */
-public abstract class PartSharedTerminal extends PartBase implements IThETerminalHost {
+public abstract class PartSharedTerminal extends PartBase implements IThEGuiHost {
 
     protected final ModGUIs
             gui; // the GUI that corresponds to this terminal, mainly used to know where to return
@@ -28,8 +34,37 @@ public abstract class PartSharedTerminal extends PartBase implements IThETermina
         this.gui = gui;
     }
 
+    @Override
     public ModGUIs getGui() {
         return this.gui;
+    }
+
+    @Override
+    public BlockPos getGuiPos() {
+        return this.hostTile.getPos();
+    }
+
+    @Override
+    public AEPartLocation getGuiSide() {
+        return this.side;
+    }
+
+    @Override
+    public World getHostWorld() {
+        return this.hostTile.getWorld();
+    }
+
+    @Override
+    public BlockPos getHostPos() {
+        return this.hostTile.getPos();
+    }
+
+    @Override
+    public boolean tickHost(EntityPlayerMP player) {
+        TileEntity tile = this.getTile();
+        if (tile == null) return true;
+        if (tile.getWorld().getTileEntity(tile.getPos()) != tile) return false;
+        return !(tile instanceof IInventory) || ((IInventory) tile).isUsableByPlayer(player);
     }
 
     @Override

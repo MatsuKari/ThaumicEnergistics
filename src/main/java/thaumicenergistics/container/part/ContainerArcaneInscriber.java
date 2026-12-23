@@ -21,16 +21,15 @@ import thaumicenergistics.api.ThEApi;
 import thaumicenergistics.client.gui.GuiHandler;
 import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.ICraftingContainer;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.slot.SlotArcaneGhostMatrix;
 import thaumicenergistics.container.slot.SlotArcaneResult;
 import thaumicenergistics.container.slot.SlotKnowledgeCore;
 import thaumicenergistics.init.ModGUIs;
-import thaumicenergistics.integration.thaumcraft.TCCraftingManager;
 import thaumicenergistics.item.ItemKnowledgeCore;
 import thaumicenergistics.network.PacketHandler;
 import thaumicenergistics.network.packets.PacketIsArcaneUpdate;
 import thaumicenergistics.network.packets.PacketUIAction;
-import thaumicenergistics.part.PartArcaneInscriber;
 import thaumicenergistics.util.*;
 import thaumicenergistics.util.inventory.ThEInternalInventory;
 
@@ -44,8 +43,8 @@ public class ContainerArcaneInscriber extends ContainerArcaneTerminal
 
     public boolean recipeIsArcane = false;
 
-    public ContainerArcaneInscriber(EntityPlayer player, PartArcaneInscriber part) {
-        super(player, part);
+    public ContainerArcaneInscriber(EntityPlayer player, IThEGuiHost host) {
+        super(player, host);
     }
 
     @Override
@@ -64,6 +63,7 @@ public class ContainerArcaneInscriber extends ContainerArcaneTerminal
     public void onAction(EntityPlayerMP player, PacketUIAction packet) {
         super.onAction(player, packet);
         if (ForgeUtil.isServer()) {
+            if (player.openContainer != this) return; // moved on to the craft amount GUI
             ItemStack knowledgeCore = this.getInventory("upgrades").getStackInSlot(0);
             if (knowledgeCore.isEmpty()) return;
             boolean currentIsBlank = ((ItemKnowledgeCore) knowledgeCore.getItem()).isBlank();
@@ -89,33 +89,18 @@ public class ContainerArcaneInscriber extends ContainerArcaneTerminal
                                                 .setInventorySlotContents(0, newCore);
                                     });
                 else if (KnowledgeCoreUtil.hasRecipe(knowledgeCore, result.getItem())) return;
-                GuiHandler.openGUI(
-                        ModGUIs.KNOWLEDGE_CORE_ADD,
-                        player,
-                        this.part.getLocation().getPos(),
-                        this.part.side);
+                GuiHandler.openGUI(ModGUIs.KNOWLEDGE_CORE_ADD, player, this.host);
             } else if (packet.action == ActionType.KNOWLEDGE_CORE_DEL && !currentIsBlank)
-                GuiHandler.openGUI(
-                        ModGUIs.KNOWLEDGE_CORE_DEL,
-                        player,
-                        this.part.getLocation().getPos(),
-                        this.part.side);
+                GuiHandler.openGUI(ModGUIs.KNOWLEDGE_CORE_DEL, player, this.host);
             else if (packet.action == ActionType.KNOWLEDGE_CORE_VIEW && !currentIsBlank)
-                GuiHandler.openGUI(
-                        ModGUIs.KNOWLEDGE_CORE_VIEW,
-                        player,
-                        this.part.getLocation().getPos(),
-                        this.part.side);
+                GuiHandler.openGUI(ModGUIs.KNOWLEDGE_CORE_VIEW, player, this.host);
+            this.saveHost();
         }
     }
 
     public void refreshIsArcane() {
         if (ForgeUtil.isClient()) return;
-        boolean recipeIsArcane;
-        InvWrapper crafting = (InvWrapper) this.getInventory("crafting");
-        if (this.recipe != null && !crafting.getInv().isEmpty())
-            recipeIsArcane = (TCCraftingManager.findArcaneRecipe(crafting, this.player) != null);
-        else recipeIsArcane = false;
+        boolean recipeIsArcane = this.recipe instanceof IArcaneRecipe;
         if (this.recipeIsArcane != recipeIsArcane) {
             this.recipeIsArcane = recipeIsArcane;
             PacketHandler.sendToPlayer(
@@ -154,6 +139,7 @@ public class ContainerArcaneInscriber extends ContainerArcaneTerminal
         handleJEITag(9, crystals, false);
 
         this.onMatrixChanged();
+        this.saveHost();
     }
 
     private void handleJEITag(int startAtSlot, NBTBase ingredientGroup, boolean mustBeSingle) {

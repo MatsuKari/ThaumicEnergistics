@@ -1,10 +1,8 @@
 package thaumicenergistics.item;
 
-import appeng.api.AEApi;
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerUnits;
-import appeng.api.features.ILocatable;
 import appeng.api.features.IWirelessTermHandler;
 import appeng.api.implementations.items.IAEItemPowerStorage;
 
@@ -22,7 +20,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.NonNullList;
-import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
@@ -34,9 +31,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import org.dv.minecraft.thaumicenergistics.Reference;
 
 import thaumicenergistics.api.ThEApi;
-import thaumicenergistics.client.gui.GuiHandler;
 import thaumicenergistics.client.render.IThEModel;
-import thaumicenergistics.config.AESettings;
 import thaumicenergistics.init.ModGUIs;
 import thaumicenergistics.integration.appeng.util.ThEConfigManager;
 
@@ -47,17 +42,25 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
+ * An item that opens one of our wireless terminals.
+ *
  * @author Alex811
  */
 @Optional.Interface(iface = "baubles.api.IBauble", modid = "baubles")
-public class ItemWirelessEssentiaTerminal extends ItemBase
+public class ItemWirelessTerminal extends ItemBase
         implements IAEItemPowerStorage, IWirelessTermHandler, IThEModel, IBauble {
 
     private static final String TAG_POWER = "internalCurrentPower";
     private static final String TAG_ENCRYPTION_KEY = "encryptionKey";
 
-    public ItemWirelessEssentiaTerminal(String id) {
+    /** Index of the off hand in the player inventory. */
+    private static final int OFF_HAND_SLOT = 40;
+
+    private final ModGUIs gui;
+
+    public ItemWirelessTerminal(String id, ModGUIs gui) {
         super(id);
+        this.gui = gui;
         this.setMaxStackSize(1);
     }
 
@@ -77,40 +80,13 @@ public class ItemWirelessEssentiaTerminal extends ItemBase
         ItemStack stack = player.getHeldItem(hand);
         if (world.isRemote) return new ActionResult<>(EnumActionResult.SUCCESS, stack);
 
-        String encKey = this.getEncryptionKey(stack);
-        if (encKey.isEmpty()) {
-            player.sendMessage(
-                    new TextComponentTranslation(
-                            ThEApi.instance().lang().deviceNotLinked().getUnlocalizedKey()));
-            return new ActionResult<>(EnumActionResult.FAIL, stack);
-        }
-        if (this.getLinkedStation(stack) == null) {
-            player.sendMessage(
-                    new TextComponentTranslation(
-                            ThEApi.instance().lang().deviceStationNotFound().getUnlocalizedKey()));
-            return new ActionResult<>(EnumActionResult.FAIL, stack);
-        }
-
-        if (!this.hasPower(player, 0.5, stack)) {
-            player.sendMessage(
-                    new TextComponentTranslation(
-                            ThEApi.instance().lang().deviceNotPowered().getUnlocalizedKey()));
-            return new ActionResult<>(EnumActionResult.FAIL, stack);
-        }
-
-        GuiHandler.openGUI(ModGUIs.WIRELESS_ESSENTIA_TERMINAL, player);
-        return new ActionResult<>(EnumActionResult.SUCCESS, stack);
+        int slot = hand == EnumHand.MAIN_HAND ? player.inventory.currentItem : OFF_HAND_SLOT;
+        boolean opened = WirelessTerminals.open(player, slot, false, this.gui);
+        return new ActionResult<>(opened ? EnumActionResult.SUCCESS : EnumActionResult.FAIL, stack);
     }
 
-    @Nullable
-    private ILocatable getLinkedStation(ItemStack stack) {
-        String encKey = this.getEncryptionKey(stack);
-        if (encKey.isEmpty()) return null;
-        try {
-            return AEApi.instance().registries().locatable().getLocatableBy(Long.parseLong(encKey));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+    public ModGUIs getGui() {
+        return this.gui;
     }
 
     @Override
@@ -172,7 +148,7 @@ public class ItemWirelessEssentiaTerminal extends ItemBase
     @Override
     public ThEConfigManager getConfigManager(ItemStack is) {
         ThEConfigManager cm = new ThEConfigManager();
-        cm.registerSettings(AESettings.SUBJECT.ESSENTIA_TERMINAL);
+        cm.registerSettings(WirelessTerminals.getSettingSubject(this.gui));
         if (is.hasTagCompound()) cm.readFromNBT(is.getTagCompound());
         return cm;
     }

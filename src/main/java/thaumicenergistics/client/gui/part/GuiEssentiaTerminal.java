@@ -41,6 +41,9 @@ import java.io.IOException;
 public class GuiEssentiaTerminal
         extends GuiAbstractTerminal<IAEEssentiaStack, IEssentiaStorageChannel> {
 
+    private static final ResourceLocation BACKGROUND =
+            new ResourceLocation(ModGlobals.MOD_ID_AE2, "textures/guis/terminal.png");
+
     private GuiScrollBar scrollBar;
     private GuiImgButton sortByButton;
     private GuiImgButton sortDirButton;
@@ -105,6 +108,8 @@ public class GuiEssentiaTerminal
                 slot -> {
                     if (slot instanceof ThESlot) ((ThESlot) slot).recalculateY(this.rows);
                 });
+
+        this.addModeButtons();
     }
 
     @Override
@@ -221,6 +226,7 @@ public class GuiEssentiaTerminal
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (this.handleModeButton(button)) return;
         if (button instanceof GuiImgButton) {
             GuiImgButton btn = (GuiImgButton) button;
             Enum currentValue = btn.getCurrentValue();
@@ -246,6 +252,12 @@ public class GuiEssentiaTerminal
 
     public void onMEStorageUpdate(IItemList<IAEEssentiaStack> list) {
         for (IAEEssentiaStack stack : list) this.repo.postUpdate(stack);
+    }
+
+    /** Sorts and filters at most once per tick, however many updates arrived. */
+    @Override
+    public void updateScreen() {
+        super.updateScreen();
         this.repo.updateView();
         this.updateScroll();
     }
@@ -258,6 +270,6 @@ public class GuiEssentiaTerminal
 
     @Override
     protected ResourceLocation getGuiBackground() {
-        return new ResourceLocation(ModGlobals.MOD_ID_AE2, "textures/guis/terminal.png");
+        return BACKGROUND;
     }
 }

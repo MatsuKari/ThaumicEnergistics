@@ -26,6 +26,8 @@ item.thaumicenergistics.essentia_storage.name=МЭ Шина хранения э�
 item.thaumicenergistics.essentia_level_emitter.name=МЭ Эмиттер уровня эссенции
 item.thaumicenergistics.essentia_terminal.name=Терминал эссенции
 item.thaumicenergistics.wireless_essentia_terminal.name=Беспроводной терминал эссенции
+item.thaumicenergistics.wireless_arcane_terminal.name=Беспроводной мистический терминал создания
+item.thaumicenergistics.wireless_arcane_inscriber.name=Беспроводной мистический терминал записи
 item.thaumicenergistics.arcane_terminal.name=Мистический терминал создания
 
 item.thaumicenergistics.upgrade_arcane.name=Карта Мистического Заряжания

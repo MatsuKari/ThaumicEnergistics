@@ -2,6 +2,7 @@ package thaumicenergistics.integration.appeng;
 
 import appeng.api.AEApi;
 import appeng.api.config.Upgrades;
+import appeng.api.definitions.IItemDefinition;
 import appeng.api.features.IWirelessTermHandler;
 import appeng.api.storage.data.IItemList;
 
@@ -14,12 +15,15 @@ import net.minecraft.nbt.NBTTagCompound;
 import thaumcraft.api.aspects.Aspect;
 
 import thaumicenergistics.api.EssentiaStack;
+import thaumicenergistics.api.IThEItems;
 import thaumicenergistics.api.ThEApi;
 import thaumicenergistics.api.storage.IAEEssentiaStack;
 import thaumicenergistics.api.storage.IEssentiaStorageChannel;
 import thaumicenergistics.integration.IThEIntegration;
 import thaumicenergistics.integration.appeng.cell.CreativeEssentiaCellHandler;
 import thaumicenergistics.item.ItemDummyAspect;
+
+import java.util.stream.Stream;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -41,16 +45,21 @@ public class ThEAppliedEnergistics implements IThEIntegration {
     public void init() {
         AEApi.instance().registries().cell().addCellHandler(new CreativeEssentiaCellHandler());
 
-        ThEApi.instance()
-                .items()
-                .wirelessEssentiaTerminal()
-                .maybeItem()
-                .ifPresent(
+        IThEItems items = ThEApi.instance().items();
+        Stream.of(
+                        items.wirelessEssentiaTerminal(),
+                        items.wirelessArcaneTerminal(),
+                        items.wirelessArcaneInscriber())
+                .map(IItemDefinition::maybeItem)
+                .forEach(
                         item ->
-                                AEApi.instance()
-                                        .registries()
-                                        .wireless()
-                                        .registerWirelessHandler((IWirelessTermHandler) item));
+                                item.ifPresent(
+                                        terminal ->
+                                                AEApi.instance()
+                                                        .registries()
+                                                        .wireless()
+                                                        .registerWirelessHandler(
+                                                                (IWirelessTermHandler) terminal)));
 
         ThEApi.instance()
                 .items()

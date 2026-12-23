@@ -27,6 +27,8 @@ item.thaumicenergistics.essentia_storage.name=ME源质存储总线
 item.thaumicenergistics.essentia_level_emitter.name=ME源质发信器
 item.thaumicenergistics.essentia_terminal.name=ME源质终端
 item.thaumicenergistics.wireless_essentia_terminal.name=无线源质终端
+item.thaumicenergistics.wireless_arcane_terminal.name=无线奥术合成终端
+item.thaumicenergistics.wireless_arcane_inscriber.name=无线奥术记录终端
 item.thaumicenergistics.arcane_terminal.name=奥术合成终端
 item.thaumicenergistics.arcane_inscriber.name=奥术记录仪
 

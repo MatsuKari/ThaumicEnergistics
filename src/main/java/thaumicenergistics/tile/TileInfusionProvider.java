@@ -68,10 +68,10 @@ public class TileInfusionProvider extends TileNetwork implements IAspectSource {
             if (canExtract == null || canExtract.getStackSize() != i) return false;
             monitor.extractItems(canExtract, Actionable.MODULATE, this.src);
             this.markDirty();
+            return true;
         } catch (GridAccessException e) {
-            e.printStackTrace();
+            return false; // no network, nothing was taken
         }
-        return true;
     }
 
     @Override
@@ -108,7 +108,11 @@ public class TileInfusionProvider extends TileNetwork implements IAspectSource {
 
     @Override
     public int containerContains(Aspect aspect) {
-        return this.getAspects().getAmount(aspect);
+        if (ForgeUtil.isClient()) return this.clientAspects.getAmount(aspect);
+        // Infusion asks this for every aspect it needs, don't convert the whole network each time
+        IAEEssentiaStack stored =
+                this.getStoredAspects().findPrecise(AEUtil.getAEStackFromAspect(aspect, 1));
+        return stored == null ? 0 : (int) Math.min(stored.getStackSize(), Integer.MAX_VALUE);
     }
 
     @Override

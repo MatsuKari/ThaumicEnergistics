@@ -41,6 +41,10 @@ public interface IThEItems {
 
     IItemDefinition wirelessEssentiaTerminal();
 
+    IItemDefinition wirelessArcaneTerminal();
+
+    IItemDefinition wirelessArcaneInscriber();
+
     // Materials
 
     IItemDefinition diffusionCore();

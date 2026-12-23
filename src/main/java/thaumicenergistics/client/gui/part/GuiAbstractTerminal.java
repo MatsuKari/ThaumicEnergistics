@@ -4,12 +4,22 @@ import appeng.api.implementations.IPowerChannelState;
 import appeng.api.storage.IStorageChannel;
 import appeng.api.storage.data.IAEStack;
 
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.inventory.Slot;
 
 import thaumicenergistics.client.gui.GuiConfigurable;
 import thaumicenergistics.client.gui.helpers.MERepo;
 import thaumicenergistics.container.ContainerBaseTerminal;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.slot.SlotME;
+import thaumicenergistics.integration.appeng.grid.ThEWirelessTerminalHost;
+import thaumicenergistics.integration.wut.UniversalTerminal;
+
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
 
 /**
  * @author BrockWS
@@ -21,6 +31,9 @@ public abstract class GuiAbstractTerminal<T extends IAEStack<T>, C extends IStor
     protected ContainerBaseTerminal container;
     protected MERepo<T> repo;
 
+    /** Only there if the terminal is a mode of the universal terminal. */
+    @Nullable private UniversalTerminal.ModeButtons modeButtons;
+
     public GuiAbstractTerminal(ContainerBaseTerminal container) {
         super(container);
         this.container = container;
@@ -28,6 +41,37 @@ public abstract class GuiAbstractTerminal<T extends IAEStack<T>, C extends IStor
 
     public MERepo<T> getRepo() {
         return this.repo;
+    }
+
+    /** Call it at the end of initGui, the position depends on the other buttons. */
+    protected void addModeButtons() {
+        IThEGuiHost host = this.container.getHost();
+        this.modeButtons =
+                host instanceof ThEWirelessTerminalHost
+                        ? UniversalTerminal.createButtons(
+                                (ThEWirelessTerminalHost) host,
+                                this.guiLeft,
+                                this.guiTop,
+                                this.buttonList)
+                        : null;
+    }
+
+    /**
+     * @return whether the button was one of the mode buttons
+     */
+    protected boolean handleModeButton(GuiButton button) {
+        return this.modeButtons != null && this.modeButtons.onClick(button);
+    }
+
+    /** The visible buttons that stick out of the GUI. */
+    public List<Rectangle> getButtonAreas() {
+        List<Rectangle> areas = new ArrayList<>();
+        for (GuiButton button : this.buttonList) {
+            if (button.visible && button.x < this.guiLeft) {
+                areas.add(new Rectangle(button.x, button.y, button.width, button.height));
+            }
+        }
+        return areas;
     }
 
     @Override

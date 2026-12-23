@@ -2,16 +2,31 @@ package thaumicenergistics.container.crafting;
 
 import appeng.container.implementations.ContainerCraftAmount;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 
-import thaumicenergistics.part.PartSharedTerminal;
+import thaumicenergistics.container.IThEGuiHost;
 
 /**
  * @author BrockWS
  */
 public class ContainerCraftAmountBridge extends ContainerCraftAmount {
 
-    public ContainerCraftAmountBridge(InventoryPlayer ip, PartSharedTerminal te) {
-        super(ip, te);
+    private final IThEGuiHost host;
+
+    public ContainerCraftAmountBridge(InventoryPlayer ip, IThEGuiHost host) {
+        super(ip, host);
+        this.host = host;
+    }
+
+    @Override
+    public void detectAndSendChanges() {
+        EntityPlayer player = this.getPlayerInv().player;
+        if (player instanceof EntityPlayerMP && !this.host.tickHost((EntityPlayerMP) player)) {
+            this.setValidContainer(false);
+            return;
+        }
+        super.detectAndSendChanges();
     }
 }

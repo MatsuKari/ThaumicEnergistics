@@ -20,6 +20,8 @@ import thaumicenergistics.client.gui.part.GuiArcaneInscriber;
 import thaumicenergistics.client.gui.part.GuiEssentiaLevelEmitter;
 import thaumicenergistics.client.gui.part.GuiSharedEssentiaBus;
 
+import java.util.stream.Stream;
+
 import javax.annotation.ParametersAreNonnullByDefault;
 
 /**
@@ -62,6 +64,18 @@ public class ThEJEI implements IModPlugin {
                         stack ->
                                 registerWorkbenchCatalyst(
                                         registry, new ACIRecipeTransferHandler<>(rthh), stack));
+
+        // They share the container, and with it the transfer handler, of the terminals above.
+        Stream.of(items.wirelessArcaneTerminal(), items.wirelessArcaneInscriber())
+                .map(terminal -> terminal.maybeStack(1))
+                .forEach(
+                        terminal ->
+                                terminal.ifPresent(
+                                        stack ->
+                                                registry.addRecipeCatalyst(
+                                                        stack, "THAUMCRAFT_ARCANE_WORKBENCH")));
+
+        registry.addAdvancedGuiHandlers(new TerminalGuiHandler());
 
         registry.addGhostIngredientHandler(
                 GuiSharedEssentiaBus.class, new GhostEssentiaHandler<>());

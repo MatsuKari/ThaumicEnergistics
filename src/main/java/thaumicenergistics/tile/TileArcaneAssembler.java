@@ -2,6 +2,7 @@ package thaumicenergistics.tile;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
+import appeng.api.config.Upgrades;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.crafting.ICraftingProvider;
@@ -30,6 +31,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
@@ -57,7 +59,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -93,6 +94,9 @@ public class TileArcaneAssembler extends TileNetwork
 
     // having a job but without something to craft, used to check for aborted jobs
 
+    /** Whether clients have to be told about the contents of the core and upgrade slots. */
+    private boolean inventoriesChanged = true;
+
     public TileArcaneAssembler() {
         super();
         ItemStack assemblerItem =
@@ -101,8 +105,22 @@ public class TileArcaneAssembler extends TileNetwork
                         .arcaneAssembler()
                         .maybeStack(1)
                         .orElseThrow(RuntimeException::new);
-        this.coreInv = new ThEKnowledgeCoreInventory("cores", 1, 1, assemblerItem);
-        this.upgradeInv = new ThEUpgradeInventory("upgrades", 5, 1, assemblerItem);
+        this.coreInv =
+                new ThEKnowledgeCoreInventory("cores", 1, 1, assemblerItem) {
+                    @Override
+                    public void markDirty() {
+                        super.markDirty();
+                        TileArcaneAssembler.this.inventoriesChanged = true;
+                    }
+                };
+        this.upgradeInv =
+                new ThEUpgradeInventory("upgrades", 5, 1, assemblerItem) {
+                    @Override
+                    public void markDirty() {
+                        super.markDirty();
+                        TileArcaneAssembler.this.inventoriesChanged = true;
+                    }
+                };
         this.craftingInv = new ThEInternalInventory("crafting", 1, 64);
         this.channel = AEApi.instance().storage().getStorageChannel(IItemStorageChannel.class);
     }
@@ -111,13 +129,34 @@ public class TileArcaneAssembler extends TileNetwork
     public NBTTagCompound
             getUpdateTag() { // sync, server-side, returns what to send to the client when the
         // TileEntity's chunk gets loaded by it
+        return this.writeToNBT(this.getStatusTag());
+    }
+
+    /**
+     * An assembler updates its clients on every tick while it works. A full knowledge core is by
+     * far the largest part of its data, and it doesn't change while crafting.
+     */
+    @Override
+    public SPacketUpdateTileEntity getUpdatePacket() {
+        NBTTagCompound tag;
+        if (this.inventoriesChanged) {
+            tag = this.getUpdateTag();
+            this.inventoriesChanged = false;
+        } else {
+            tag = this.getStatusTag();
+            tag.setTag("crafting", this.craftingInv.serializeNBT());
+        }
+        return new SPacketUpdateTileEntity(this.getPos(), 1, tag);
+    }
+
+    private NBTTagCompound getStatusTag() {
         NBTTagCompound nbtTagCompound = super.getUpdateTag();
         nbtTagCompound.setBoolean("missingAspect", this.missingAspect.get());
         nbtTagCompound.setBoolean("hasEnoughVis", this.hasEnoughVis);
         nbtTagCompound.setBoolean("hasJob", this.hasJob);
         nbtTagCompound.setBoolean("isCrafting", this.isCrafting);
         nbtTagCompound.setInteger("progress", this.getProgress());
-        return this.writeToNBT(nbtTagCompound);
+        return nbtTagCompound;
     }
 
     @Override
@@ -465,22 +504,7 @@ public class TileArcaneAssembler extends TileNetwork
     }
 
     protected int getStep() {
-        AtomicInteger step = new AtomicInteger(BASE_STEP);
-        AEApi.instance()
-                .definitions()
-                .materials()
-                .cardSpeed()
-                .maybeStack(1)
-                .ifPresent(
-                        cardSpeed ->
-                                step.set(
-                                        (int)
-                                                (BASE_STEP
-                                                        + Math.pow(
-                                                                3,
-                                                                this.upgradeInv.getUpgrades(
-                                                                        cardSpeed)))));
-        return step.get();
+        return (int) (BASE_STEP + Math.pow(3, this.upgradeInv.getUpgrades(Upgrades.SPEED)));
     }
 
     protected float getWorldVis() {

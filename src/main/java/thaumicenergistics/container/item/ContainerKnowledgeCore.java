@@ -90,22 +90,28 @@ public class ContainerKnowledgeCore extends ContainerBase {
                                         ((InvWrapper) inscriber.getInventory("upgrades"))
                                                 .getInv()
                                                 .setInventorySlotContents(0, blank));
-            GuiHandler.openGUI(
-                    ModGUIs.ARCANE_INSCRIBER,
-                    player,
-                    inscriber.getPartPos(),
-                    inscriber.getPartSide());
+            // The recipe was written straight into the stack.
+            inscriber.getHost().markInventoryDirty();
+            inscriber.getHost().saveChanges();
+            GuiHandler.openGUI(inscriber.getHost().getGui(), player, inscriber.getHost());
         }
     }
 
     public void playWriteSound(EntityPlayer player) {
         player.world.playSound(
                 player,
-                inscriber.getPartPos(),
+                inscriber.getHost().getHostPos(),
                 new SoundEvent(ThEApi.instance().sounds().knowledgeCoreWrite()),
                 SoundCategory.BLOCKS,
                 1,
                 1);
+    }
+
+    @Override
+    public boolean canInteractWith(EntityPlayer player) {
+        return inscriber != null
+                && (!(player instanceof EntityPlayerMP)
+                        || inscriber.getHost().tickHost((EntityPlayerMP) player));
     }
 
     public ModGUIs getGUIAction() {

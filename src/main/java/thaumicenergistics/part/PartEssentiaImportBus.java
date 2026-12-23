@@ -98,6 +98,9 @@ public class PartEssentiaImportBus extends PartSharedEssentiaBus {
             return TickRateModulation.IDLE;
         }
 
+        IStorageGrid storageGrid = this.getGridNode().getGrid().getCache(IStorageGrid.class);
+        IMEMonitor<IAEEssentiaStack> storage = storageGrid.getInventory(this.getChannel());
+
         for (Aspect aspect : aspects) {
             if (this.config.hasAspects() && !this.config.isInFilter(aspect)) // Check filter
             continue;
@@ -107,9 +110,7 @@ public class PartEssentiaImportBus extends PartSharedEssentiaBus {
                             Math.min(
                                     container.containerContains(aspect),
                                     this.calculateAmountToSend()));
-
-            IStorageGrid storageGrid = this.getGridNode().getGrid().getCache(IStorageGrid.class);
-            IMEMonitor<IAEEssentiaStack> storage = storageGrid.getInventory(this.getChannel());
+            if (inContainer.getAmount() < 1) continue;
 
             AEEssentiaStack toInsert = AEEssentiaStack.fromEssentiaStack(inContainer);
             if (storage.canAccept(toInsert)) {
@@ -118,7 +119,10 @@ public class PartEssentiaImportBus extends PartSharedEssentiaBus {
                 if (notInserted != null && notInserted.getStackSize() > 0) {
                     toInsert.decStackSize(notInserted.getStackSize());
                 }
-                container.takeFromContainer(toInsert.getAspect(), (int) toInsert.getStackSize());
+                // No room for this aspect: try the next one, and slow down if none of them fits
+                if (toInsert.getStackSize() < 1) continue;
+                if (!container.takeFromContainer(
+                        toInsert.getAspect(), (int) toInsert.getStackSize())) continue;
                 storage.injectItems(toInsert, Actionable.MODULATE, this.source);
                 return TickRateModulation.FASTER;
             }

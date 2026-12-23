@@ -9,7 +9,6 @@ import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.channels.IItemStorageChannel;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
-import appeng.api.util.AEPartLocation;
 
 import com.google.common.collect.Lists;
 
@@ -27,9 +26,9 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.wrapper.InvWrapper;
@@ -50,7 +49,7 @@ import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.ContainerBaseTerminal;
 import thaumicenergistics.container.DummyContainer;
 import thaumicenergistics.container.ICraftingContainer;
-import thaumicenergistics.container.IPartContainer;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.ThETerminalNetworkSync;
 import thaumicenergistics.container.crafting.ContainerCraftAmountBridge;
 import thaumicenergistics.container.slot.SlotArcaneMatrix;
@@ -65,23 +64,22 @@ import thaumicenergistics.network.packets.PacketInvHeldUpdate;
 import thaumicenergistics.network.packets.PacketMEItemUpdate;
 import thaumicenergistics.network.packets.PacketUIAction;
 import thaumicenergistics.network.packets.PacketVisUpdate;
-import thaumicenergistics.part.PartBase;
-import thaumicenergistics.part.PartSharedTerminal;
 import thaumicenergistics.util.*;
 import thaumicenergistics.util.inventory.ThEInternalInventory;
 
 import java.util.Objects;
+
+import javax.annotation.Nonnull;
 
 /**
  * @author BrockWS
  * @author Alex811
  */
 public class ContainerArcaneTerminal extends ContainerBaseTerminal
-        implements IMEMonitorHandlerReceiver<IAEItemStack>, ICraftingContainer, IPartContainer {
+        implements IMEMonitorHandlerReceiver<IAEItemStack>, ICraftingContainer {
 
     public IRecipe recipe;
 
-    protected PartSharedTerminal part;
     protected IItemStorageChannel channel;
     protected IMEMonitor<IAEItemStack> monitor;
     protected final IActionSource playerSource;
@@ -91,16 +89,31 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
             new ThETerminalNetworkSync<>(PacketMEItemUpdate::new);
     protected IInventory craftingResult;
     protected SlotArcaneResult resultSlot;
-    private boolean isValidContainer = true;
 
-    public ContainerArcaneTerminal(EntityPlayer player, PartSharedTerminal part) {
-        super(player, part);
-        this.part = part;
+    /** Vis changes slowly, and with an arcane charger reading it takes nine chunks. */
+    private static final int VIS_SYNC_INTERVAL = 4;
+
+    /** Repeats what was already sent, the client drops it while another screen (JEI) is open. */
+    private static final int VIS_REPEAT_INTERVAL = 20;
+
+    private boolean needsFullSync = false;
+
+    /** What the current {@link #recipe} was looked up for. */
+    private final NonNullList<ItemStack> lastMatrix = NonNullList.withSize(15, ItemStack.EMPTY);
+
+    private long nextVisSync = 0;
+    private long nextVisRepeat = 0;
+    private float sentVis = Float.NaN;
+    private float sentRequiredVis = Float.NaN;
+    private float sentDiscount = Float.NaN;
+
+    public ContainerArcaneTerminal(EntityPlayer player, IThEGuiHost host) {
+        super(player, host);
         this.playerSource = new ThEActionSource(player);
 
         if (ForgeUtil.isServer()) {
             this.channel = AEApi.instance().storage().getStorageChannel(IItemStorageChannel.class);
-            this.monitor = this.part.getInventory(this.channel);
+            this.monitor = this.host.getInventory(this.channel);
             if (this.monitor != null) {
                 this.monitor.addListener(this, null);
             }
@@ -116,11 +129,6 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
     @Override
     protected AESettings.SUBJECT getAESettingSubject() {
         return AESettings.SUBJECT.ARCANE_TERMINAL;
-    }
-
-    @Override
-    public PartBase getPart() {
-        return this.part;
     }
 
     @Override
@@ -233,11 +241,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
                 ForgeUtil.addStackToPlayerInventory(player, stack.createItemStack(), false);
         } else if (packet.action == ActionType.AUTO_CRAFT) {
             if (requestedStack == null || !requestedStack.isCraftable()) return;
-            GuiHandler.openGUI(
-                    ModGUIs.AE2_CRAFT_AMOUNT,
-                    player,
-                    this.part.getLocation().getPos(),
-                    this.part.side);
+            GuiHandler.openGUI(ModGUIs.AE2_CRAFT_AMOUNT, player, this.host);
             if (player.openContainer instanceof ContainerCraftAmountBridge) {
                 ContainerCraftAmountBridge cca = (ContainerCraftAmountBridge) player.openContainer;
                 cca.getCraftingItem().putStack(requestedStack.asItemStackRepresentation());
@@ -247,6 +251,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
             clearCrafting();
         }
         this.onMatrixChanged();
+        this.saveHost();
     }
 
     protected void clearCrafting() {
@@ -255,7 +260,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer playerIn, int index) {
-        if (ForgeUtil.isClient() || index < 0 || index > this.inventorySlots.size())
+        if (ForgeUtil.isClient() || index < 0 || index >= this.inventorySlots.size())
             return super.transferStackInSlot(playerIn, index);
         ItemStack armorHandled =
                 this.routeDedicatedSlot(
@@ -269,7 +274,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         ItemStack upgradeHandled = this.routeDedicatedSlot(index, SlotUpgrade.class, s -> true);
         if (upgradeHandled != null) return upgradeHandled;
         Slot slot = this.inventorySlots.get(index);
-        if (slot.getHasStack() && !slot.getStack().isEmpty()) {
+        if (this.monitor != null && slot.getHasStack() && !slot.getStack().isEmpty()) {
             IAEItemStack remaining =
                     AEUtil.inventoryInsert(
                             this.channel.createStack(slot.getStack()),
@@ -285,35 +290,36 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
 
     @Override
     public void detectAndSendChanges() {
-        if (ForgeUtil.isServer()) {
+        if (!ForgeUtil.isServer()) return;
+
+        if (this.isValidContainer()) {
+            this.tickHost();
             // Mirrors AE2's own ContainerMEMonitorable: if the grid handed us back a different
             // monitor instance than the one we're subscribed to (or none at all), don't try to
             // hot-swap the subscription - just invalidate the container so canInteractWith()
             // makes vanilla close the GUI. Reopening constructs a fresh container against
             // whatever the current monitor is.
-            if (this.monitor != this.part.getInventory(this.channel)) {
+            if (this.monitor != this.host.getInventory(this.channel)) {
                 this.setValidContainer(false);
             }
 
-            TileEntity terminal = part.getTile();
-            if (terminal != null
-                    && terminal.getWorld().getTileEntity(terminal.getPos()) != terminal) {
-                this.setValidContainer(false);
-            }
-
-            if (this.player instanceof IContainerListener)
-                this.sendVisInfo((IContainerListener) this.player);
+            this.syncVis(false);
 
             this.networkSync.sendDelta(this.items, this.monitor, this.listeners);
-
-            super.detectAndSendChanges();
+            if (this.needsFullSync) {
+                this.needsFullSync = false;
+                for (IContainerListener listener : this.listeners) this.sendInventory(listener);
+            }
         }
+
+        super.detectAndSendChanges();
     }
 
     @Override
     public void handleJEITransfer(EntityPlayer player, NBTTagCompound tag) {
         NBTBase normal = tag.getTag("normal");
         NBTBase crystals = tag.getTag("crystal");
+        if (this.monitor == null) return;
 
         boolean clearSuccess =
                 AEUtil.clearIntoMEInventory(
@@ -325,6 +331,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         handleJEITag(9, crystals);
 
         this.onMatrixChanged();
+        this.saveHost();
     }
 
     private void handleJEITag(int startAtSlot, NBTBase ingredientGroup) {
@@ -398,15 +405,14 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
 
     @Override
     public void onListUpdate() {
-        for (IContainerListener c : this.listeners) {
-            this.sendInventory(c);
-        }
+        // The grid can report this several times per tick, once per change is enough for us.
+        this.needsFullSync = true;
     }
 
     @Override
     public void addListener(IContainerListener listener) {
         super.addListener(listener);
-        this.sendVisInfo(listener);
+        this.syncVis(true);
         this.sendInventory(listener);
         this.onMatrixChanged();
     }
@@ -422,28 +428,61 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
     @Override
     public void onMatrixChanged() {
         if (ForgeUtil.isClient()) return;
-        this.craftingResult.setInventorySlotContents(0, ItemStack.EMPTY);
-        this.detectAndSendChanges();
         IItemHandler matrix = this.getInventory("crafting");
-        this.recipe = TCCraftingManager.findArcaneRecipe(matrix, this.player);
-        if (this.recipe != null) {
-            this.craftingResult.setInventorySlotContents(
-                    0,
-                    TCCraftingManager.getCraftingResult(
-                            this.getInventory("crafting"), (IArcaneRecipe) this.recipe));
-            this.detectAndSendChanges();
+        boolean sameItems = true;
+        boolean sameCounts = true;
+        boolean isEmpty = true;
+        for (int i = 0; i < this.lastMatrix.size(); i++) {
+            ItemStack now = matrix.getStackInSlot(i);
+            ItemStack before = this.lastMatrix.get(i);
+            isEmpty &= now.isEmpty();
+            if (ItemStack.areItemStacksEqual(before, now)) continue;
+            sameCounts = false;
+            sameItems &=
+                    ItemStack.areItemsEqual(before, now)
+                            && ItemStack.areItemStackTagsEqual(before, now);
+            this.lastMatrix.set(i, now.copy());
+        }
+
+        // Every click in the terminal ends up here, and finding a recipe means asking every recipe
+        // of the pack, twice. Most clicks don't touch the matrix at all, and crafting mostly just
+        // changes how many of the same items are in it.
+        if (!sameCounts) {
+            this.host.markInventoryDirty();
+            if (isEmpty) {
+                this.setRecipe(null, null);
+            } else if (this.recipe == null || !sameItems || !this.refreshRecipe(matrix)) {
+                this.findRecipe(matrix);
+            }
+            this.syncVis(true);
+        }
+        this.detectAndSendChanges();
+    }
+
+    /**
+     * @return false if the current recipe does not match the matrix any more
+     */
+    private boolean refreshRecipe(IItemHandler matrix) {
+        InventoryCrafting inventory = this.getInvCrafting(matrix, this.recipe);
+        if (!this.recipe.matches(inventory, this.player.world)) return false;
+        this.setRecipe(this.recipe, inventory);
+        return true;
+    }
+
+    private void findRecipe(IItemHandler matrix) {
+        IArcaneRecipe arcane = TCCraftingManager.findArcaneRecipe(matrix, this.player);
+        if (arcane != null) {
+            this.setRecipe(arcane, this.getInvCrafting(matrix, arcane));
             return;
         }
-        InventoryCrafting inventory = new InventoryCrafting(new DummyContainer(), 3, 3);
-        for (int i = 0; i < inventory.getSizeInventory(); i++) {
-            inventory.setInventorySlotContents(i, matrix.getStackInSlot(i));
-        }
-        this.recipe = CraftingManager.findMatchingRecipe(inventory, this.player.world);
-        if (this.recipe != null) {
-            this.craftingResult.setInventorySlotContents(
-                    0, this.recipe.getCraftingResult(inventory));
-            this.detectAndSendChanges();
-        }
+        InventoryCrafting inventory = this.getInvCrafting(matrix, null);
+        this.setRecipe(CraftingManager.findMatchingRecipe(inventory, this.player.world), inventory);
+    }
+
+    private void setRecipe(IRecipe recipe, InventoryCrafting inventory) {
+        this.recipe = recipe;
+        this.craftingResult.setInventorySlotContents(
+                0, recipe == null ? ItemStack.EMPTY : recipe.getCraftingResult(inventory));
     }
 
     @Override
@@ -465,6 +504,8 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         if (toCraft.isEmpty()) return ItemStack.EMPTY;
         IItemHandler crafting = this.getInventory("crafting");
         InventoryCrafting inv = this.getInvCrafting(crafting, this.recipe);
+        // Crafting eats what is in inv, but listeners expect to see what was used, like in vanilla
+        InventoryCrafting used = this.getInvCrafting(crafting, this.recipe);
         ItemStack crafted = this.recipe.getCraftingResult(inv);
         int roomLeft = Math.min(crafted.getMaxStackSize(), toCraft.getCount() * crafted.getCount());
         int timesCrafted = 0;
@@ -487,8 +528,8 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
             }
             if (this.getCurrentRequiredVis() > 0)
                 TCUtil.drainVis(
-                        this.part.getTile().getWorld(),
-                        this.part.getTile().getPos(),
+                        this.host.getHostWorld(),
+                        this.host.getHostPos(),
                         this.getCurrentRequiredVis(),
                         this.getInventory("upgrades").getStackInSlot(0).isEmpty() ? 0 : 1);
 
@@ -509,7 +550,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         this.detectAndSendChanges();
         if (crafted.getCount() > 0) {
             crafted.onCrafting(this.player.world, this.player, crafted.getCount());
-            FMLCommonHandler.instance().firePlayerCraftingEvent(this.player, crafted, inv);
+            FMLCommonHandler.instance().firePlayerCraftingEvent(this.player, crafted, used);
 
             if (this.recipe != null && !this.recipe.isDynamic()) {
                 this.player.unlockRecipes(Lists.newArrayList(this.recipe));
@@ -523,11 +564,11 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         switch (name.toLowerCase()) {
             case "crafting":
             case "upgrades":
-                return this.part.getInventoryByName(name);
+                return this.host.getInventoryByName(name);
             case "result":
                 return new InvWrapper(this.craftingResult);
             case "player":
-                return new PlayerInvWrapper(this.player.inventory);
+                return this.getPlayerInventory();
         }
         return null;
     }
@@ -536,12 +577,16 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         return this.player;
     }
 
-    public BlockPos getPartPos() {
-        return this.part.getLocation().getPos();
-    }
-
-    public AEPartLocation getPartSide() {
-        return this.part.side;
+    /** Everything the player carries, except for the terminal itself. */
+    private IItemHandler getPlayerInventory() {
+        int locked = this.host.getLockedPlayerSlot();
+        return new PlayerInvWrapper(this.player.inventory) {
+            @Nonnull
+            @Override
+            public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                return slot == locked ? ItemStack.EMPTY : super.extractItem(slot, amount, simulate);
+            }
+        };
     }
 
     @SuppressWarnings("SameParameterValue")
@@ -579,30 +624,38 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         }*/);
     }
 
-    protected void sendVisInfo(IContainerListener listener) {
-        if (ForgeUtil.isClient() || !(listener instanceof EntityPlayerMP)) return;
+    private void syncVis(boolean force) {
+        if (!(this.player instanceof EntityPlayerMP) || this.listeners.isEmpty()) return;
+        long now = this.player.world.getTotalWorldTime();
+        if (!force && now < this.nextVisSync) return;
+        this.nextVisSync = now + VIS_SYNC_INTERVAL;
+
+        float vis = this.getWorldVis();
+        float required = this.getCurrentRequiredVis();
+        float discount = this.getDiscount(this.player);
+        if (now < this.nextVisRepeat
+                && vis == this.sentVis
+                && required == this.sentRequiredVis
+                && discount == this.sentDiscount) return;
+        this.nextVisRepeat = now + VIS_REPEAT_INTERVAL;
+        this.sentVis = vis;
+        this.sentRequiredVis = required;
+        this.sentDiscount = discount;
         PacketHandler.sendToPlayer(
-                (EntityPlayerMP) this.player,
-                new PacketVisUpdate(
-                        this.getWorldVis(),
-                        this.getCurrentRequiredVis(),
-                        this.getDiscount(this.player)));
+                (EntityPlayerMP) this.player, new PacketVisUpdate(vis, required, discount));
     }
 
     protected float getWorldVis() {
-        TileEntity te = this.part.getTile();
-        float vis = AuraHelper.getVis(te.getWorld(), te.getPos());
-        if (!this.getInventory("upgrades").getStackInSlot(0).isEmpty()) {
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(-16, 0, -16));
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(-16, 0, 0));
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(-16, 0, 16));
-
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(0, 0, -16));
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(0, 0, 16));
-
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(16, 0, -16));
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(16, 0, 0));
-            vis += AuraHelper.getVis(te.getWorld(), te.getPos().add(16, 0, 16));
+        World world = this.host.getHostWorld();
+        BlockPos pos = this.host.getHostPos();
+        if (this.getInventory("upgrades").getStackInSlot(0).isEmpty()) {
+            return AuraHelper.getVis(world, pos);
+        }
+        float vis = 0;
+        for (int x = -16; x <= 16; x += 16) {
+            for (int z = -16; z <= 16; z += 16) {
+                vis += AuraHelper.getVis(world, pos.add(x, 0, z));
+            }
         }
         return vis;
     }
@@ -689,24 +742,5 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
                 || stack.getItem() != ItemsTC.crystalEssence) return false;
         AspectList aspect = ((IEssentiaContainerItem) stack.getItem()).getAspects(stack);
         return ((IArcaneRecipe) recipe).getCrystals().getAmount(aspect.getAspects()[0]) > 0;
-    }
-
-    @Override
-    public boolean canInteractWith(EntityPlayer player) {
-        if (this.isValidContainer()) {
-            if (part.getTile() instanceof IInventory) {
-                return ((IInventory) part.getTile()).isUsableByPlayer(player);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    public boolean isValidContainer() {
-        return isValidContainer;
-    }
-
-    public void setValidContainer(boolean validContainer) {
-        isValidContainer = validContainer;
     }
 }

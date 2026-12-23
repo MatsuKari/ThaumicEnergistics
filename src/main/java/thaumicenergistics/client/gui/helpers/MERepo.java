@@ -5,8 +5,6 @@ import static appeng.api.config.ViewItems.CRAFTABLE;
 import static appeng.api.config.ViewItems.STORED;
 import static appeng.api.config.YesNo.NO;
 
-import static com.google.common.collect.Lists.newArrayList;
-
 import static java.util.regex.Pattern.CASE_INSENSITIVE;
 import static java.util.regex.Pattern.UNICODE_CASE;
 
@@ -33,7 +31,8 @@ import thaumicenergistics.util.TCUtil;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -49,6 +48,20 @@ public class MERepo<T extends IAEStack<T>> {
 
     /** Contains all stacks currently in the view. */
     private ArrayList<T> view = new ArrayList<>();
+
+    /** Keyed by the kind of stack, the amount is not part of its equality. */
+    private final Map<T, String> names = new HashMap<>();
+
+    /** All lines of each tooltip in one lower case text. */
+    private final Map<T, String> tooltips = new HashMap<>();
+
+    /** Characters that make a search a regular expression instead of plain text. */
+    private static final Pattern REGEX_SYNTAX = Pattern.compile("[\\\\\\[\\](){}.*+?^$|\n]");
+
+    /** What the current search found. Amounts change all the time, but they can't affect it. */
+    private final Map<T, Boolean> matches = new HashMap<>();
+
+    private String matchesSearch = "";
 
     private String searchString = "";
     private String innerSearch = "";
@@ -125,7 +138,8 @@ public class MERepo<T extends IAEStack<T>> {
                         SearchBoxMode.JEI_AUTOSEARCH_KEEP,
                         SearchBoxMode.JEI_MANUAL_SEARCH_KEEP)
                 .anyMatch(m -> m == this.searchBoxMode)) {
-            ThEJEI.setSearchText(searchString);
+            // JEI filters everything again even if it is the same text
+            if (!searchString.equals(ThEJEI.getSearchText())) ThEJEI.setSearchText(searchString);
         }
 
         // DISABLED = Don't search and ignore what it starts with
@@ -176,30 +190,29 @@ public class MERepo<T extends IAEStack<T>> {
             }
         }
 
-        // Can't use non-final in lambdas....
-        final Pattern p = pattern;
-        final boolean finalSearchSpecific = searchSpecific;
-        final boolean searchByMod = searchMod;
-        final boolean searchByAspect = searchAspect;
+        // An empty pattern matches every name
+        final boolean showAll = !searchSpecific && innerSearch.isEmpty();
+        final ViewItems mode = this.getViewMode();
+        if (!searchString.equals(matchesSearch)) {
+            matchesSearch = searchString;
+            matches.clear();
+        }
 
-        newArrayList(list).stream()
-                .filter(
-                        t ->
-                                !(this.getViewMode() == CRAFTABLE && !t.isCraftable())
-                                        || !(this.getViewMode() == STORED && t.getStackSize() == 0))
-                .filter(t -> searchByQuery(finalSearchSpecific, searchByAspect, searchByMod, t, p))
-                .forEach(
-                        t -> {
-                            T stack = t.copy();
-                            if (this.getViewMode().equals(CRAFTABLE)) {
-                                if (!stack.isCraftable()) return;
-                                stack.setStackSize(0);
-                            } else if (this.getViewMode().equals(STORED)
-                                    && stack.getStackSize() < 1) {
-                                return;
-                            }
-                            this.view.add(stack);
-                        });
+        for (T t : list) {
+            if (mode == CRAFTABLE && !t.isCraftable()) continue;
+            if (mode == STORED && t.getStackSize() < 1) continue;
+            if (!showAll) {
+                Boolean matched = matches.get(t);
+                if (matched == null) {
+                    matched = searchByQuery(searchSpecific, searchAspect, searchMod, t, pattern);
+                    matches.put(t.copy(), matched);
+                }
+                if (!matched) continue;
+            }
+            T stack = t.copy();
+            if (mode == CRAFTABLE) stack.setStackSize(0);
+            view.add(stack);
+        }
 
         ThEItemSorters.setDirection(sortDir);
         ThEItemSorters.init();
@@ -207,19 +220,28 @@ public class MERepo<T extends IAEStack<T>> {
         view.sort(getComparator(sortOrder));
     }
 
-    private static Comparator<IAEStack<?>> getComparator(SortOrder sortBy) {
-        Comparator<IAEStack<?>> c;
+    private Comparator<T> getComparator(SortOrder sortBy) {
+        if (sortBy == SortOrder.AMOUNT) return ThEItemSorters.CONFIG_BASED_SORT_BY_SIZE::compare;
+        if (sortBy == SortOrder.INVTWEAKS && ThEItemSorters.hasInvTweaks())
+            return ThEItemSorters.CONFIG_BASED_SORT_BY_INV_TWEAKS::compare;
 
+        Comparator<T> c = Comparator.comparing(this::getName, String.CASE_INSENSITIVE_ORDER);
         if (sortBy == SortOrder.MOD) {
-            c = ThEItemSorters.CONFIG_BASED_SORT_BY_MOD;
-        } else if (sortBy == SortOrder.AMOUNT) {
-            c = ThEItemSorters.CONFIG_BASED_SORT_BY_SIZE;
-        } else if (sortBy == SortOrder.INVTWEAKS) {
-            c = ThEItemSorters.CONFIG_BASED_SORT_BY_INV_TWEAKS;
-        } else {
-            c = ThEItemSorters.CONFIG_BASED_SORT_BY_NAME;
+            Comparator<T> byMod =
+                    Comparator.comparing(AEUtil::getModID, String.CASE_INSENSITIVE_ORDER);
+            c = byMod.thenComparing(c);
         }
-        return c;
+        return sortDir == SortDir.ASCENDING ? c : c.reversed();
+    }
+
+    /** Asking an item for its name is slow, and sorting needs each name about a dozen times. */
+    private String getName(T stack) {
+        return this.names.computeIfAbsent(
+                stack,
+                s ->
+                        s instanceof IAEItemStack
+                                ? Platform.getItemDisplayName(s)
+                                : AEUtil.getDisplayName(s));
     }
 
     public boolean searchByQuery(
@@ -333,21 +355,24 @@ public class MERepo<T extends IAEStack<T>> {
     }
 
     private boolean searchName(T stack, Pattern p) {
-        return p.matcher(Platform.getItemDisplayName(stack)).find();
+        return p.matcher(this.getName(stack)).find();
     }
 
     private boolean searchTooltip(T stack, Pattern p) {
         boolean terminalSearchToolTips =
                 AEConfig.instance().getConfigManager().getSetting(SEARCH_TOOLTIPS) != NO;
 
-        // Returning false means we don't display, so if the config for
-        // tooltips is off, return true - i.e. always keep
+        // This is only reached if the name didn't match, so without tooltips it isn't a result
         if (!terminalSearchToolTips) {
-            return true;
+            return false;
         }
 
-        List<String> tooltip = Platform.getTooltip(stack);
-        for (String line : tooltip) {
+        String tooltip =
+                this.tooltips.computeIfAbsent(
+                        stack, t -> String.join("\n", Platform.getTooltip(t)).toLowerCase());
+        // Tooltips are by far the most text to go through, so skip the regex engine if possible
+        if (!REGEX_SYNTAX.matcher(p.pattern()).find()) return tooltip.contains(p.pattern());
+        for (String line : tooltip.split("\n")) {
             if (p.matcher(line).find()) {
                 return true;
             }

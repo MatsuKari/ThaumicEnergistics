@@ -15,12 +15,11 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import thaumicenergistics.client.gui.GuiHandler;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.crafting.ContainerCraftAmountBridge;
 import thaumicenergistics.container.crafting.ContainerCraftConfirmBridge;
 import thaumicenergistics.init.ModGUIs;
 import thaumicenergistics.integration.appeng.grid.GridUtil;
-import thaumicenergistics.integration.appeng.grid.IThEGridHost;
-import thaumicenergistics.part.PartBase;
 
 import java.util.concurrent.Future;
 
@@ -62,11 +61,11 @@ public class PacketCraftRequest implements IMessage {
                         if (!(player.openContainer instanceof ContainerCraftAmountBridge)) return;
                         ContainerCraftAmountBridge ca =
                                 (ContainerCraftAmountBridge) player.openContainer;
-                        if (!(ca.getTarget() instanceof PartBase)
-                                || !(ca.getTarget() instanceof IThEGridHost)
-                                || ca.getItemToCraft() == null) return;
-                        PartBase part = (PartBase) ca.getTarget();
-                        IGridNode node = part.getGridNode();
+                        if (!(ca.getTarget() instanceof IThEGuiHost) || ca.getItemToCraft() == null)
+                            return;
+                        IThEGuiHost host = (IThEGuiHost) ca.getTarget();
+                        IGridNode node = host.getActionableNode();
+                        if (node == null) return; // out of range
                         ca.getItemToCraft().setStackSize(message.amount);
                         Future<ICraftingJob> job = null;
 
@@ -79,11 +78,7 @@ public class PacketCraftRequest implements IMessage {
                                             ca.getActionSrc(),
                                             ca.getItemToCraft(),
                                             null);
-                            GuiHandler.openGUI(
-                                    ModGUIs.AE2_CRAFT_CONFIRM,
-                                    player,
-                                    part.getLocation().getPos(),
-                                    part.side);
+                            GuiHandler.openGUI(ModGUIs.AE2_CRAFT_CONFIRM, player, host);
                             if (player.openContainer instanceof ContainerCraftConfirmBridge) {
                                 ContainerCraftConfirmBridge cc =
                                         (ContainerCraftConfirmBridge) player.openContainer;

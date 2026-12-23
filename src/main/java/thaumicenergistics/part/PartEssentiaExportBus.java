@@ -100,7 +100,6 @@ public class PartEssentiaExportBus extends PartSharedEssentiaBus {
             if (aspect == null) continue;
             // Can container hold the aspect + does ae2 hold the aspect
             if (!container.doesContainerAccept(aspect)) continue;
-            if (!AEUtil.doesStorageContain(storage, aspect)) continue;
 
             // Simulate extract from ae2
             IAEEssentiaStack extracted =
@@ -108,6 +107,7 @@ public class PartEssentiaExportBus extends PartSharedEssentiaBus {
                             AEUtil.getAEStackFromAspect(aspect, this.calculateAmountToSend()),
                             Actionable.SIMULATE,
                             this.source);
+            if (extracted == null || extracted.getStackSize() < 1) continue;
             // Try to add to container, since we can't simulate it
             int notAdded;
             // FIXME: Remove after issue fixed in TC.

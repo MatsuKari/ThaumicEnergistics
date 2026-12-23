@@ -1,6 +1,8 @@
 package thaumicenergistics.integration.thaumcraft;
 
 import appeng.api.AEApi;
+import appeng.api.definitions.IItemDefinition;
+import appeng.api.definitions.IItems;
 
 import com.google.common.base.Preconditions;
 
@@ -26,6 +28,7 @@ import thaumcraft.api.research.ResearchCategories;
 import thaumcraft.api.research.ScanningManager;
 import thaumcraft.api.research.theorycraft.TheorycraftManager;
 
+import thaumicenergistics.api.IThEItems;
 import thaumicenergistics.api.ThEApi;
 import thaumicenergistics.init.ModGlobals;
 import thaumicenergistics.integration.IThEIntegration;
@@ -498,33 +501,29 @@ public class ThEThaumcraft implements IThEIntegration {
                                                     .orElse(ItemStack.EMPTY),
                                             "itemIlluminatedPanel"));
                         });
-        ThEApi.instance()
-                .items()
-                .wirelessEssentiaTerminal()
-                .maybeItem()
-                .ifPresent(
-                        wireless ->
-                                ThaumcraftApi.addArcaneCraftingRecipe(
-                                        new ResourceLocation(
-                                                Reference.MOD_ID, "wireless_essentia_terminal"),
-                                        new ShapelessArcaneRecipe(
-                                                recipeGroup,
-                                                "WIRELESSESSENTIATERMINAL@1",
-                                                40,
-                                                new AspectList(),
-                                                wireless,
-                                                ThEApi.instance()
-                                                        .items()
-                                                        .essentiaTerminal()
-                                                        .maybeStack(1)
-                                                        .orElse(ItemStack.EMPTY),
-                                                AEApi.instance()
-                                                        .definitions()
-                                                        .items()
-                                                        .wirelessTerminal()
-                                                        .maybeStack(1)
-                                                        .orElse(ItemStack.EMPTY),
-                                                ItemsTC.salisMundus)));
+        IThEItems items = ThEApi.instance().items();
+        IItems aeItems = AEApi.instance().definitions().items();
+        addWirelessTerminalRecipe(
+                recipeGroup,
+                "WIRELESSESSENTIATERMINAL@2",
+                40,
+                items.wirelessEssentiaTerminal(),
+                items.essentiaTerminal(),
+                aeItems.wirelessTerminal());
+        addWirelessTerminalRecipe(
+                recipeGroup,
+                "WIRELESSARCANETERMINAL@2",
+                50,
+                items.wirelessArcaneTerminal(),
+                items.arcaneTerminal(),
+                aeItems.wirelessTerminal());
+        addWirelessTerminalRecipe(
+                recipeGroup,
+                "WIRELESSARCANEINSCRIBER@2",
+                50,
+                items.wirelessArcaneInscriber(),
+                items.arcaneInscriber(),
+                aeItems.wirelessTerminal());
         ThEApi.instance()
                 .items()
                 .arcaneTerminal()
@@ -782,5 +781,30 @@ public class ThEThaumcraft implements IThEIntegration {
         IForgeRegistryEntry entry = ForgeUtil.getRegistryEntry(IRecipe.class, resourceLocation);
         Preconditions.checkNotNull(entry);
         ThaumcraftApi.addFakeCraftingRecipe(entry.getRegistryName(), entry);
+    }
+
+    private static void addWirelessTerminalRecipe(
+            ResourceLocation recipeGroup,
+            String research,
+            int vis,
+            IItemDefinition result,
+            IItemDefinition terminal,
+            IItemDefinition wirelessTerminal) {
+        result.maybeItem()
+                .ifPresent(
+                        item ->
+                                ThaumcraftApi.addArcaneCraftingRecipe(
+                                        item.getRegistryName(),
+                                        new ShapelessArcaneRecipe(
+                                                recipeGroup,
+                                                research,
+                                                vis,
+                                                new AspectList(),
+                                                item,
+                                                terminal.maybeStack(1).orElse(ItemStack.EMPTY),
+                                                wirelessTerminal
+                                                        .maybeStack(1)
+                                                        .orElse(ItemStack.EMPTY),
+                                                ItemsTC.salisMundus)));
     }
 }

@@ -52,6 +52,9 @@ import java.util.stream.Stream;
  */
 public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemStorageChannel> {
 
+    private static final ResourceLocation BACKGROUND =
+            new ResourceLocation(Reference.MOD_ID, "textures/gui/arcane_crafting_no_side.png");
+
     protected ContainerArcaneTerminal container;
 
     private GuiSearchField searchField;
@@ -201,6 +204,8 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
         this.addButton(this.craftingStatusBtn);
 
         this.inventorySlots.inventorySlots.forEach(this::recalcSlotY);
+
+        this.addModeButtons();
     }
 
     protected void recalcSlotY(Slot slot) {
@@ -396,21 +401,19 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
 
     @Override
     protected ResourceLocation getGuiBackground() {
-        return new ResourceLocation(Reference.MOD_ID, "textures/gui/arcane_crafting_no_side.png");
+        return BACKGROUND;
     }
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (this.handleModeButton(button)) return;
         if (button == this.clearButton) {
             PacketHandler.sendToServer(new PacketUIAction(ActionType.CLEAR_GRID));
             return;
         }
         if (button == this.craftingStatusBtn) {
             PacketHandler.sendToServer(
-                    new PacketOpenGUI(
-                            ModGUIs.AE2_CRAFT_STATUS,
-                            this.container.getPartPos(),
-                            this.container.getPartSide()));
+                    new PacketOpenGUI(ModGUIs.AE2_CRAFT_STATUS, this.container.getHost()));
             return;
         }
         super.actionPerformed(button);
@@ -465,6 +468,12 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
 
     public void onMEStorageUpdate(List<IAEItemStack> list) {
         for (IAEItemStack stack : list) this.repo.postUpdate(stack);
+    }
+
+    /** Sorts and filters at most once per tick, however many updates arrived. */
+    @Override
+    public void updateScreen() {
+        super.updateScreen();
         this.repo.updateView();
         this.updateScroll();
     }

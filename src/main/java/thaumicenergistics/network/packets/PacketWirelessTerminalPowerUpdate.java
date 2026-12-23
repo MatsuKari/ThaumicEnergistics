@@ -3,15 +3,13 @@ package thaumicenergistics.network.packets;
 import io.netty.buffer.ByteBuf;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.inventory.Container;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
-import thaumicenergistics.container.item.ContainerWirelessEssentiaTerminal;
+import thaumicenergistics.container.ContainerBaseTerminal;
 
 public class PacketWirelessTerminalPowerUpdate implements IMessage {
 
@@ -46,11 +44,10 @@ public class PacketWirelessTerminalPowerUpdate implements IMessage {
                     .getWorldThread(ctx.netHandler)
                     .addScheduledTask(
                             () -> {
-                                GuiScreen screen = Minecraft.getMinecraft().currentScreen;
-                                if (!(screen instanceof GuiContainer)) return;
-                                Container container = ((GuiContainer) screen).inventorySlots;
-                                if (container instanceof ContainerWirelessEssentiaTerminal) {
-                                    ((ContainerWirelessEssentiaTerminal) container)
+                                // Not the screen, JEI may be on top of ours.
+                                Container container = Minecraft.getMinecraft().player.openContainer;
+                                if (container instanceof ContainerBaseTerminal) {
+                                    ((ContainerBaseTerminal) container)
                                             .setSyncedPowerState(message.powered, message.active);
                                 }
                             });

@@ -117,6 +117,9 @@ public class ThaumicEnergistics {
         IThEBlocks blocks = ThaumicEnergisticsApi.instance().blocks();
 
         upgrades.registerUpgrade(items.arcaneTerminal(), upgrades.arcaneCharger(), 1);
+        upgrades.registerUpgrade(items.wirelessArcaneTerminal(), upgrades.arcaneCharger(), 1);
+        upgrades.registerUpgrade(items.wirelessArcaneInscriber(), upgrades.blankKnowledgeCore(), 1);
+        upgrades.registerUpgrade(items.wirelessArcaneInscriber(), upgrades.knowledgeCore(), 1);
         upgrades.registerUpgrade(items.arcaneInscriber(), upgrades.blankKnowledgeCore(), 1);
         upgrades.registerUpgrade(items.arcaneInscriber(), upgrades.knowledgeCore(), 1);
         upgrades.registerUpgrade(blocks.arcaneAssembler(), upgrades.knowledgeCore(), 1);

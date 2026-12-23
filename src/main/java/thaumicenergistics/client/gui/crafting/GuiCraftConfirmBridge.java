@@ -6,9 +6,9 @@ import appeng.core.localization.GuiText;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.entity.player.InventoryPlayer;
 
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.network.PacketHandler;
 import thaumicenergistics.network.packets.PacketOpenGUI;
-import thaumicenergistics.part.PartSharedTerminal;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -18,11 +18,11 @@ import java.util.Objects;
  */
 public class GuiCraftConfirmBridge extends GuiCraftConfirm {
 
-    private final PartSharedTerminal part;
+    private final IThEGuiHost host;
 
-    public GuiCraftConfirmBridge(InventoryPlayer inventoryPlayer, PartSharedTerminal part) {
-        super(inventoryPlayer, part);
-        this.part = part;
+    public GuiCraftConfirmBridge(InventoryPlayer inventoryPlayer, IThEGuiHost host) {
+        super(inventoryPlayer, host);
+        this.host = host;
     }
 
     @Override
@@ -42,18 +42,14 @@ public class GuiCraftConfirmBridge extends GuiCraftConfirm {
     @Override
     protected void actionPerformed(GuiButton btn) throws IOException {
         if (btn.displayString.equals(GuiText.Cancel.getLocal())) {
-            PacketHandler.sendToServer(
-                    new PacketOpenGUI(
-                            this.part.getGui(), this.part.getLocation().getPos(), this.part.side));
+            PacketHandler.sendToServer(new PacketOpenGUI(this.host.getGui(), this.host));
             return;
         }
 
         super.actionPerformed(btn);
 
         if (btn.displayString.equals(GuiText.Start.getLocal())) {
-            PacketHandler.sendToServer(
-                    new PacketOpenGUI(
-                            this.part.getGui(), this.part.getLocation().getPos(), this.part.side));
+            PacketHandler.sendToServer(new PacketOpenGUI(this.host.getGui(), this.host));
         }
     }
 }

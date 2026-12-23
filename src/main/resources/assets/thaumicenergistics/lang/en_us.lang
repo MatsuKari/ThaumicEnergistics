@@ -27,6 +27,8 @@ item.thaumicenergistics.essentia_storage.name=ME Essentia Storage Bus
 item.thaumicenergistics.essentia_level_emitter.name=ME Essentia Level Emitter
 item.thaumicenergistics.essentia_terminal.name=ME Essentia Terminal
 item.thaumicenergistics.wireless_essentia_terminal.name=Wireless Essentia Terminal
+item.thaumicenergistics.wireless_arcane_terminal.name=Wireless Arcane Crafting Terminal
+item.thaumicenergistics.wireless_arcane_inscriber.name=Wireless Arcane Inscriber Terminal
 item.thaumicenergistics.arcane_terminal.name=Arcane Crafting Terminal
 item.thaumicenergistics.arcane_inscriber.name=Arcane Inscriber
 
@@ -181,3 +183,18 @@ research.knowledgecore.stage.2=Eureka! I don't need to have the Arcane Assembler
 research.arcaneinscriber.title=Arcane Inscriber
 research.arcaneinscriber.stage.1=It appears the undead are not very bright. I've been trying to teach this Knowledge Core how to craft for a while now, yet it hasn't learned anything. I need to find a way to force the Knowledge Core to learn.
 research.arcaneinscriber.stage.2=Basing my design off of an ME Pattern Terminal, I have managed to design a kind of terminal that can teach recipes to a Knowledge Core. I simply load the recipe into the grid and then save it! I can also examine what recipes I have saved to a Knowledge Core, and if so desired, erase recipes from the zombie's memory. While a single zombie brain is limited in how many recipes it can remember, zombies are plentiful.
+
+# Research Wireless Essentia Terminal
+research.wirelessessentiaterminal.title=Wireless Essentia Monitoring
+research.wirelessessentiaterminal.stage.1=My essentia is safely stored, but I have to walk back to a terminal every time I want to fill a phial. AE2 already knows how to carry a terminal around, so an Essentia Terminal should be able to learn the trick.
+research.wirelessessentiaterminal.stage.2=The Wireless Essentia Terminal shows and moves the essentia of the ME network it is linked to. It works within the range of a Wireless Access Point, or from anywhere, even another dimension, if the network has a powered Quantum Network Bridge that holds a Quantum Link Card.
+
+# Research Wireless Arcane Crafting Terminal
+research.wirelessarcaneterminal.title=Wireless Arcane Crafting
+research.wirelessarcaneterminal.stage.1=An arcane workbench that knows everything I own is wonderful, as long as I am standing in front of it. The vis has to come from somewhere, though...
+research.wirelessarcaneterminal.stage.2=The Wireless Arcane Crafting Terminal takes items from my ME network and vis from the aura around me, wherever I stand. It takes an Arcane Charging Card to draw vis from the neighboring chunks as well, and it remembers what I left in its grid.
+
+# Research Wireless Arcane Inscriber
+research.wirelessarcaneinscriber.title=Wireless Arcane Inscriber
+research.wirelessarcaneinscriber.stage.1=Teaching a Knowledge Core does not even need vis. Why should I have to go home to do it?
+research.wirelessarcaneinscriber.stage.2=The Wireless Arcane Inscriber Terminal teaches recipes to the Knowledge Core I put inside of it, exactly like the one on the wall.

@@ -1,3 +1,29 @@
+# 2026/12/23 - 2.7.0
+
+## Features
+
+* New Wireless Arcane Crafting Terminal and Wireless Arcane Inscriber Terminal
+* The Wireless Essentia Terminal and both new terminals work from any distance and any dimension
+  through a powered Quantum Network Bridge that holds a Quantum Link Card, like the wireless
+  terminals of AE2
+* Optional integration with the AE2UEL Wireless Universal Terminal: all three terminals can be
+  combined into it and switched to from the GUI (mode ids 40, 41 and 42)
+* Added the missing research entry of the Wireless Essentia Terminal, its recipe could not be used
+
+## Performance
+
+* The arcane terminal only looks for a recipe when the items in the matrix change
+* Item lists sort faster, and names, tooltips and search results are only looked up once per item
+* Vis is synced every 4 ticks and only when it changes
+* Essentia updates use a binary format, and a working Arcane Assembler no longer resends its
+  knowledge core to every client on every tick
+
+## Bugs
+
+* Searching in terminals also looks at tooltips if AE2 is set to do so
+* The item a wireless terminal was opened from can't be moved while it is open
+* The Essentia Import Bus slows down when the network has no room instead of retrying at full speed
+
 # 2026/08/21 - 2.6.0
 
 ## Features

@@ -69,7 +69,15 @@ public class AEEssentiaStack implements IAEEssentiaStack, Comparable<AEEssentiaS
     }
 
     public static IAEEssentiaStack fromPacket(ByteBuf buf) {
-        return AEEssentiaStack.fromNBT(ByteBufUtils.readTag(buf));
+        Aspect aspect = Aspect.getAspect(ByteBufUtils.readUTF8String(buf));
+        long amount = buf.readLong();
+        long requestable = buf.readLong();
+        boolean craftable = buf.readBoolean();
+        if (aspect == null) return null;
+        AEEssentiaStack stack = new AEEssentiaStack(aspect, amount);
+        stack.setCountRequestable(requestable);
+        stack.setCraftable(craftable);
+        return stack;
     }
 
     @Override
@@ -168,9 +176,10 @@ public class AEEssentiaStack implements IAEEssentiaStack, Comparable<AEEssentiaS
 
     @Override
     public void writeToPacket(ByteBuf buf) {
-        NBTTagCompound tag = new NBTTagCompound();
-        this.writeToNBT(tag);
-        ByteBufUtils.writeTag(buf, tag);
+        ByteBufUtils.writeUTF8String(buf, this.getAspect().getTag());
+        buf.writeLong(this.getStackSize());
+        buf.writeLong(this.getCountRequestable());
+        buf.writeBoolean(this.isCraftable());
     }
 
     @Override
@@ -230,6 +239,7 @@ public class AEEssentiaStack implements IAEEssentiaStack, Comparable<AEEssentiaS
         // Must not also match plain EssentiaStack: it never overrides equals(), so a cross-type
         // match here would be asymmetric and violate the Object.equals contract.
         if (!(obj instanceof AEEssentiaStack)) return false;
+        if (this.aspect == ((AEEssentiaStack) obj).aspect) return true;
         return this.getAspect()
                 .getTag()
                 .equalsIgnoreCase(((AEEssentiaStack) obj).getAspect().getTag());

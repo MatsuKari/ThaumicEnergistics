@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import thaumicenergistics.client.gui.GuiHandler;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.init.ModGUIs;
 
 /**
@@ -30,6 +31,10 @@ public class PacketOpenGUI implements IMessage {
         this.gui = gui.ordinal();
         this.pos = pos;
         this.side = side;
+    }
+
+    public PacketOpenGUI(ModGUIs gui, IThEGuiHost host) {
+        this(gui, host.getGuiPos(), host.getGuiSide());
     }
 
     @Override

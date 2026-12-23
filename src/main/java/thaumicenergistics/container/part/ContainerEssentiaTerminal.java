@@ -27,15 +27,13 @@ import thaumicenergistics.api.storage.IEssentiaStorageChannel;
 import thaumicenergistics.config.AESettings;
 import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.ContainerBaseTerminal;
-import thaumicenergistics.container.IPartContainer;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.ThETerminalNetworkSync;
 import thaumicenergistics.integration.appeng.util.ThEActionSource;
 import thaumicenergistics.network.PacketHandler;
 import thaumicenergistics.network.packets.PacketInvHeldUpdate;
 import thaumicenergistics.network.packets.PacketMEEssentiaUpdate;
 import thaumicenergistics.network.packets.PacketUIAction;
-import thaumicenergistics.part.PartBase;
-import thaumicenergistics.part.PartEssentiaTerminal;
 import thaumicenergistics.util.AEUtil;
 import thaumicenergistics.util.ForgeUtil;
 
@@ -45,11 +43,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @author BrockWS
  */
 public class ContainerEssentiaTerminal extends ContainerBaseTerminal
-        implements IMEMonitorHandlerReceiver<IAEEssentiaStack>,
-                IConfigurableObject,
-                IPartContainer {
+        implements IMEMonitorHandlerReceiver<IAEEssentiaStack>, IConfigurableObject {
 
-    private final PartEssentiaTerminal part;
     private final IEssentiaStorageChannel channel;
     private final IActionSource playerSource;
     private final IItemList<IAEEssentiaStack> items =
@@ -60,16 +55,15 @@ public class ContainerEssentiaTerminal extends ContainerBaseTerminal
     private final ThETerminalNetworkSync<IAEEssentiaStack, PacketMEEssentiaUpdate> networkSync =
             new ThETerminalNetworkSync<>(PacketMEEssentiaUpdate::new);
     private IMEMonitor<IAEEssentiaStack> monitor;
-    private boolean isValidContainer = true;
+    private boolean needsFullSync = false;
 
-    public ContainerEssentiaTerminal(EntityPlayer player, PartEssentiaTerminal part) {
-        super(player, part);
-        this.part = part;
+    public ContainerEssentiaTerminal(EntityPlayer player, IThEGuiHost host) {
+        super(player, host);
         this.playerSource = new ThEActionSource(player);
         this.channel = AEApi.instance().storage().getStorageChannel(IEssentiaStorageChannel.class);
 
         if (ForgeUtil.isServer()) {
-            this.monitor = this.part.getInventory(this.channel);
+            this.monitor = this.host.getInventory(this.channel);
             if (this.monitor != null) {
                 this.monitor.addListener(this, null);
             }
@@ -84,12 +78,8 @@ public class ContainerEssentiaTerminal extends ContainerBaseTerminal
     }
 
     @Override
-    public PartBase getPart() {
-        return this.part;
-    }
-
-    @Override
     public void onAction(EntityPlayerMP player, PacketUIAction packet) {
+        if (this.monitor == null) return;
         InventoryPlayer inv = player.inventory;
         IAEEssentiaStack requestedStack = (IAEEssentiaStack) packet.getStack(this.channel);
         if (packet.action == ActionType.FILL_ESSENTIA_ITEM && requestedStack != null) {
@@ -204,15 +194,15 @@ public class ContainerEssentiaTerminal extends ContainerBaseTerminal
 
     @Override
     public void onListUpdate() {
-        for (IContainerListener c : this.listeners) {
-            this.sendInventory(c);
-        }
+        // The grid can report this several times per tick, once per change is enough for us.
+        this.needsFullSync = true;
     }
 
     @Override
     public void detectAndSendChanges() {
-        if (ForgeUtil.isServer()) {
-            if (this.monitor != this.part.getInventory(this.channel)) {
+        if (ForgeUtil.isServer() && this.isValidContainer()) {
+            this.tickHost();
+            if (this.monitor != this.host.getInventory(this.channel)) {
                 // Mirrors AE2's own ContainerMEMonitorable: if the grid handed us back a different
                 // monitor instance than the one we're subscribed to (or none at all), don't try to
                 // hot-swap the subscription - just invalidate the container so canInteractWith()
@@ -222,21 +212,12 @@ public class ContainerEssentiaTerminal extends ContainerBaseTerminal
             }
 
             this.networkSync.sendDelta(this.items, this.monitor, this.listeners);
+            if (this.needsFullSync) {
+                this.needsFullSync = false;
+                for (IContainerListener listener : this.listeners) this.sendInventory(listener);
+            }
         }
         super.detectAndSendChanges();
-    }
-
-    @Override
-    public boolean canInteractWith(EntityPlayer player) {
-        return this.isValidContainer();
-    }
-
-    public boolean isValidContainer() {
-        return this.isValidContainer;
-    }
-
-    public void setValidContainer(boolean validContainer) {
-        this.isValidContainer = validContainer;
     }
 
     @Override

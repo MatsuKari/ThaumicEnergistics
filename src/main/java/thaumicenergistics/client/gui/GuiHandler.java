@@ -5,9 +5,7 @@ import appeng.api.parts.IPartHost;
 import appeng.api.util.AEPartLocation;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.common.network.IGuiHandler;
@@ -19,16 +17,15 @@ import thaumicenergistics.client.gui.crafting.GuiCraftConfirmBridge;
 import thaumicenergistics.client.gui.crafting.GuiCraftingStatusBridge;
 import thaumicenergistics.client.gui.item.GuiKnowledgeCore;
 import thaumicenergistics.client.gui.part.*;
+import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.block.ContainerArcaneAssembler;
 import thaumicenergistics.container.crafting.ContainerCraftAmountBridge;
 import thaumicenergistics.container.crafting.ContainerCraftConfirmBridge;
 import thaumicenergistics.container.crafting.ContainerCraftingStatusBridge;
 import thaumicenergistics.container.item.ContainerKnowledgeCore;
-import thaumicenergistics.container.item.ContainerWirelessEssentiaTerminal;
 import thaumicenergistics.container.part.*;
 import thaumicenergistics.init.ModGUIs;
-import thaumicenergistics.integration.appeng.grid.ThEWirelessEssentiaGuiObject;
-import thaumicenergistics.item.ItemWirelessEssentiaTerminal;
+import thaumicenergistics.item.WirelessTerminals;
 import thaumicenergistics.part.*;
 import thaumicenergistics.tile.TileArcaneAssembler;
 
@@ -40,11 +37,16 @@ import javax.annotation.Nullable;
 public class GuiHandler implements IGuiHandler {
 
     public static void openGUI(ModGUIs gui, EntityPlayer player) {
-        GuiHandler.openGUI(gui, player, null);
+        GuiHandler.openGUI(gui, player, (BlockPos) null);
     }
 
     public static void openGUI(ModGUIs gui, EntityPlayer player, BlockPos pos) {
         GuiHandler.openGUI(gui, player, pos, null);
+    }
+
+    /** Opens a GUI that belongs to a terminal, whatever kind of terminal it is. */
+    public static void openGUI(ModGUIs gui, EntityPlayer player, IThEGuiHost host) {
+        GuiHandler.openGUI(gui, player, host.getGuiPos(), host.getGuiSide());
     }
 
     public static void openGUI(
@@ -91,12 +93,43 @@ public class GuiHandler implements IGuiHandler {
         return null;
     }
 
-    private static ItemStack getHeldWirelessEssentiaTerminal(EntityPlayer player) {
-        for (EnumHand hand : EnumHand.values()) {
-            ItemStack stack = player.getHeldItem(hand);
-            if (stack.getItem() instanceof ItemWirelessEssentiaTerminal) return stack;
+    /**
+     * Finds the terminal a GUI belongs to. The position comes from the client and may be anything
+     * by the time it is used here, so a request that makes no sense opens nothing.
+     */
+    @Nullable
+    private static IThEGuiHost getHost(
+            EntityPlayer player, @Nullable IPart part, int x, int y, int z, AEPartLocation side) {
+        if (side != AEPartLocation.INTERNAL) {
+            return part instanceof PartSharedTerminal ? (PartSharedTerminal) part : null;
         }
-        return ItemStack.EMPTY;
+        return WirelessTerminals.decodeHost(player, x, y, z);
+    }
+
+    /** Whether a GUI is a terminal, or belongs to one. */
+    private static boolean needsHost(ModGUIs gui) {
+        switch (gui) {
+            case ESSENTIA_TERMINAL:
+            case ARCANE_TERMINAL:
+            case ARCANE_INSCRIBER:
+            case WIRELESS_ESSENTIA_TERMINAL:
+            case WIRELESS_ARCANE_TERMINAL:
+            case WIRELESS_ARCANE_INSCRIBER:
+            case AE2_CRAFT_AMOUNT:
+            case AE2_CRAFT_CONFIRM:
+            case AE2_CRAFT_STATUS:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Whether the terminal has this GUI, or it is one that every terminal can open. */
+    private static boolean canOpen(IThEGuiHost host, ModGUIs gui) {
+        return host.getGui() == gui
+                || gui == ModGUIs.AE2_CRAFT_AMOUNT
+                || gui == ModGUIs.AE2_CRAFT_CONFIRM
+                || gui == ModGUIs.AE2_CRAFT_STATUS;
     }
 
     @Nullable
@@ -107,8 +140,14 @@ public class GuiHandler implements IGuiHandler {
         ModGUIs guiID = GuiHandler.getGUIFromOrdinal(ordinal);
         AEPartLocation side = GuiHandler.getSideFromOrdinal(ordinal);
         BlockPos pos = new BlockPos(x, y, z);
-        IPart part = GuiHandler.getPartFromWorld(world, pos, side);
-        if (part == null) te = world.getTileEntity(pos);
+        IPart part = null;
+        if (side != AEPartLocation.INTERNAL) { // otherwise it is not a position in the world
+            part = GuiHandler.getPartFromWorld(world, pos, side);
+            if (part == null) te = world.getTileEntity(pos);
+        }
+        IThEGuiHost host = GuiHandler.getHost(player, part, x, y, z, side);
+        if (GuiHandler.needsHost(guiID) && (host == null || !GuiHandler.canOpen(host, guiID)))
+            return null;
 
         switch (guiID) {
             case ARCANE_ASSEMBLER:
@@ -122,29 +161,20 @@ public class GuiHandler implements IGuiHandler {
             case ESSENTIA_LEVEL_EMITTER:
                 return new ContainerEssentiaLevelEmitter(player, (PartEssentiaLevelEmitter) part);
             case ESSENTIA_TERMINAL:
-                return new ContainerEssentiaTerminal(player, (PartEssentiaTerminal) part);
             case WIRELESS_ESSENTIA_TERMINAL:
-                {
-                    ItemStack heldStack = GuiHandler.getHeldWirelessEssentiaTerminal(player);
-                    if (heldStack.isEmpty()) return null;
-                    return new ContainerWirelessEssentiaTerminal(
-                            player,
-                            new ThEWirelessEssentiaGuiObject(
-                                    (ItemWirelessEssentiaTerminal) heldStack.getItem(),
-                                    heldStack,
-                                    player));
-                }
+                return new ContainerEssentiaTerminal(player, host);
             case ARCANE_TERMINAL:
-                return new ContainerArcaneTerminal(player, (PartArcaneTerminal) part);
+            case WIRELESS_ARCANE_TERMINAL:
+                return new ContainerArcaneTerminal(player, host);
             case ARCANE_INSCRIBER:
-                return new ContainerArcaneInscriber(player, (PartArcaneInscriber) part);
+            case WIRELESS_ARCANE_INSCRIBER:
+                return new ContainerArcaneInscriber(player, host);
             case AE2_CRAFT_AMOUNT:
-                return new ContainerCraftAmountBridge(player.inventory, (PartSharedTerminal) part);
+                return new ContainerCraftAmountBridge(player.inventory, host);
             case AE2_CRAFT_CONFIRM:
-                return new ContainerCraftConfirmBridge(player.inventory, (PartSharedTerminal) part);
+                return new ContainerCraftConfirmBridge(player.inventory, host);
             case AE2_CRAFT_STATUS:
-                return new ContainerCraftingStatusBridge(
-                        player.inventory, (PartSharedTerminal) part);
+                return new ContainerCraftingStatusBridge(player.inventory, host);
             case AE2_PRIORITY:
                 return new ContainerPriorityBridge(player.inventory, (PartEssentiaStorageBus) part);
             case KNOWLEDGE_CORE_ADD:
@@ -164,8 +194,14 @@ public class GuiHandler implements IGuiHandler {
         ModGUIs guiID = GuiHandler.getGUIFromOrdinal(ordinal);
         AEPartLocation side = GuiHandler.getSideFromOrdinal(ordinal);
         BlockPos pos = new BlockPos(x, y, z);
-        IPart part = GuiHandler.getPartFromWorld(world, pos, side);
-        if (part == null) te = world.getTileEntity(pos);
+        IPart part = null;
+        if (side != AEPartLocation.INTERNAL) { // otherwise it is not a position in the world
+            part = GuiHandler.getPartFromWorld(world, pos, side);
+            if (part == null) te = world.getTileEntity(pos);
+        }
+        IThEGuiHost host = GuiHandler.getHost(player, part, x, y, z, side);
+        if (GuiHandler.needsHost(guiID) && (host == null || !GuiHandler.canOpen(host, guiID)))
+            return null;
 
         switch (guiID) {
             case ARCANE_ASSEMBLER:
@@ -184,32 +220,20 @@ public class GuiHandler implements IGuiHandler {
                 return new GuiEssentiaLevelEmitter(
                         new ContainerEssentiaLevelEmitter(player, (PartEssentiaLevelEmitter) part));
             case ESSENTIA_TERMINAL:
-                return new GuiEssentiaTerminal(
-                        new ContainerEssentiaTerminal(player, (PartEssentiaTerminal) part));
             case WIRELESS_ESSENTIA_TERMINAL:
-                {
-                    ItemStack heldStack = GuiHandler.getHeldWirelessEssentiaTerminal(player);
-                    if (heldStack.isEmpty()) return null;
-                    return new GuiEssentiaTerminal(
-                            new ContainerWirelessEssentiaTerminal(
-                                    player,
-                                    new ThEWirelessEssentiaGuiObject(
-                                            (ItemWirelessEssentiaTerminal) heldStack.getItem(),
-                                            heldStack,
-                                            player)));
-                }
+                return new GuiEssentiaTerminal(new ContainerEssentiaTerminal(player, host));
             case ARCANE_TERMINAL:
-                return new GuiArcaneTerminal(
-                        new ContainerArcaneTerminal(player, (PartArcaneTerminal) part));
+            case WIRELESS_ARCANE_TERMINAL:
+                return new GuiArcaneTerminal(new ContainerArcaneTerminal(player, host));
             case ARCANE_INSCRIBER:
-                return new GuiArcaneInscriber(
-                        new ContainerArcaneInscriber(player, (PartArcaneInscriber) part));
+            case WIRELESS_ARCANE_INSCRIBER:
+                return new GuiArcaneInscriber(new ContainerArcaneInscriber(player, host));
             case AE2_CRAFT_AMOUNT:
-                return new GuiCraftAmountBridge(player, (PartSharedTerminal) part);
+                return new GuiCraftAmountBridge(player, host);
             case AE2_CRAFT_CONFIRM:
-                return new GuiCraftConfirmBridge(player.inventory, (PartSharedTerminal) part);
+                return new GuiCraftConfirmBridge(player.inventory, host);
             case AE2_CRAFT_STATUS:
-                return new GuiCraftingStatusBridge(player.inventory, (PartSharedTerminal) part);
+                return new GuiCraftingStatusBridge(player.inventory, host);
             case AE2_PRIORITY:
                 return new GuiPriorityBridge(player, (PartEssentiaStorageBus) part);
             case KNOWLEDGE_CORE_ADD:

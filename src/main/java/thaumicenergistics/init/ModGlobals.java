@@ -20,7 +20,8 @@ public class ModGlobals {
                     + "after:thaumicjei;"
                     + "after:inventorytweaks;"
                     + "after:waila;"
-                    + "after:theoneprobe";
+                    + "after:theoneprobe;"
+                    + "after:ae2wut";
 
     /** Creative tab. */
     public static CreativeTabs CREATIVE_TAB =

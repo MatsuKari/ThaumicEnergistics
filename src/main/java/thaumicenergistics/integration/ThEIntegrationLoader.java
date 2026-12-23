@@ -9,6 +9,8 @@ import thaumicenergistics.integration.hwyla.ThEHwyla;
 import thaumicenergistics.integration.invtweaks.ThEInvTweaks;
 import thaumicenergistics.integration.thaumcraft.ThEThaumcraft;
 import thaumicenergistics.integration.theoneprobe.ThETheOneProbe;
+import thaumicenergistics.integration.wut.ThEUniversalTerminal;
+import thaumicenergistics.integration.wut.UniversalTerminal;
 import thaumicenergistics.util.ThELog;
 
 import java.util.HashMap;
@@ -26,6 +28,7 @@ public class ThEIntegrationLoader {
         registerIntegration("inventorytweaks", ThEInvTweaks.class);
         registerIntegration("waila", ThEHwyla.class);
         registerIntegration("theoneprobe", ThETheOneProbe.class);
+        registerIntegration(UniversalTerminal.MOD_ID, ThEUniversalTerminal.class);
     }
 
     private static void registerIntegration(

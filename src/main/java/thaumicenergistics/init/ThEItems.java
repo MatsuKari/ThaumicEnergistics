@@ -63,6 +63,8 @@ public class ThEItems implements IThEItems {
     private final IItemDefinition itemArcaneTerminal;
     private final IItemDefinition itemArcaneInscriber;
     private final IItemDefinition itemWirelessEssentiaTerminal;
+    private final IItemDefinition itemWirelessArcaneTerminal;
+    private final IItemDefinition itemWirelessArcaneInscriber;
     private final IItemDefinition itemDiffusionCore;
     private final IItemDefinition itemCoalescenceCore;
     private final IItemDefinition itemEssentiaComponent1k;
@@ -95,7 +97,17 @@ public class ThEItems implements IThEItems {
         this.itemArcaneTerminal = ThEItems.createItem(new ItemArcaneTerminal("arcane_terminal"));
         this.itemArcaneInscriber = ThEItems.createItem(new ItemArcaneInscriber("arcane_inscriber"));
         this.itemWirelessEssentiaTerminal =
-                ThEItems.createItem(new ItemWirelessEssentiaTerminal("wireless_essentia_terminal"));
+                ThEItems.createItem(
+                        new ItemWirelessTerminal(
+                                "wireless_essentia_terminal", ModGUIs.WIRELESS_ESSENTIA_TERMINAL));
+        this.itemWirelessArcaneTerminal =
+                ThEItems.createItem(
+                        new ItemWirelessTerminal(
+                                "wireless_arcane_terminal", ModGUIs.WIRELESS_ARCANE_TERMINAL));
+        this.itemWirelessArcaneInscriber =
+                ThEItems.createItem(
+                        new ItemWirelessTerminal(
+                                "wireless_arcane_inscriber", ModGUIs.WIRELESS_ARCANE_INSCRIBER));
         this.itemDiffusionCore = ThEItems.createItem(new ItemMaterial("diffusion_core"));
         this.itemCoalescenceCore = ThEItems.createItem(new ItemMaterial("coalescence_core"));
         this.itemEssentiaComponent1k =
@@ -177,6 +189,16 @@ public class ThEItems implements IThEItems {
     @Override
     public IItemDefinition wirelessEssentiaTerminal() {
         return this.itemWirelessEssentiaTerminal;
+    }
+
+    @Override
+    public IItemDefinition wirelessArcaneTerminal() {
+        return this.itemWirelessArcaneTerminal;
+    }
+
+    @Override
+    public IItemDefinition wirelessArcaneInscriber() {
+        return this.itemWirelessArcaneInscriber;
     }
 
     @Override

@@ -130,6 +130,13 @@ dependencies {
 
     compileOnly(libs.curse.inventoryTweaks)
     compileOnly(libs.curse.mouseTweaks)
+    compileOnly(
+        rfg.deobf(
+            libs.curse.wut
+                .get()
+                .toString(),
+        ),
+    )
     api(
         rfg.deobf(
             libs.curse.baubles

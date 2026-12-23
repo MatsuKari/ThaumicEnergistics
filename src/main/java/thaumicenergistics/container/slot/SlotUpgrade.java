@@ -10,6 +10,9 @@ import thaumicenergistics.init.ModGlobals;
  */
 public class SlotUpgrade extends ThESlot {
 
+    private static final ResourceLocation ICONS =
+            new ResourceLocation(ModGlobals.MOD_ID_AE2, "textures/guis/states.png");
+
     public SlotUpgrade(IItemHandler handler, int index, int xPosition, int yPosition) {
         super(handler, index, xPosition, yPosition);
     }
@@ -21,6 +24,6 @@ public class SlotUpgrade extends ThESlot {
 
     @Override
     public ResourceLocation getBackgroundIcon() {
-        return new ResourceLocation(ModGlobals.MOD_ID_AE2, "textures/guis/states.png");
+        return ICONS;
     }
 }
