@@ -1,61 +1,54 @@
 package thaumicenergistics.client.gui.part;
 
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.resources.I18n;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
 
 import thaumicenergistics.api.ThEApi;
-import thaumicenergistics.client.gui.component.GuiImageButton;
+import thaumicenergistics.client.gui.theme.TerminalIcon;
+import thaumicenergistics.client.gui.theme.TerminalTheme;
+import thaumicenergistics.client.gui.theme.ThemedIconButton;
 import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.part.ContainerArcaneInscriber;
 import thaumicenergistics.container.slot.SlotKnowledgeCore;
 import thaumicenergistics.container.slot.ThEGhostSlot;
-import thaumicenergistics.init.ModGlobals;
 import thaumicenergistics.item.ItemKnowledgeCore;
 import thaumicenergistics.network.PacketHandler;
 import thaumicenergistics.network.packets.PacketUIAction;
 import thaumicenergistics.util.KnowledgeCoreUtil;
-
-import java.util.ArrayList;
 
 /**
  * @author Alex811
  */
 public class GuiArcaneInscriber extends GuiArcaneTerminal {
 
-    private GuiImageButton coreAddButton;
-    private GuiImageButton coreDelButton;
-    private GuiImageButton coreViewButton;
-    private final ResourceLocation images =
-            new ResourceLocation(ModGlobals.MOD_ID_AE2, "textures/guis/states.png");
+    private ThemedIconButton coreAddButton;
+    private ThemedIconButton coreDelButton;
+    private ThemedIconButton coreViewButton;
 
     public GuiArcaneInscriber(ContainerArcaneInscriber container) {
         super(container);
     }
 
     @Override
+    protected int getAccent() {
+        return TerminalTheme.GOLD;
+    }
+
+    @Override
     public void initGui() {
         super.initGui();
-        ArrayList<GuiImageButton> coreButtons = new ArrayList<>();
-        int coreBtnRowY = this.guiTop + 90;
+        int y = this.guiTop + this.getYSize() - 110;
+        this.coreAddButton = this.addCoreButton(1000, 87, y, TerminalIcon.CORE_ADD);
+        this.coreDelButton = this.addCoreButton(1001, 103, y, TerminalIcon.CORE_DELETE);
+        this.coreViewButton = this.addCoreButton(1002, 119, y, TerminalIcon.CORE_VIEW);
+    }
 
-        coreButtons.add(
-                coreAddButton =
-                        new GuiImageButton(this.getGuiLeft() + 87, coreBtnRowY, 0, 12, images));
-        coreButtons.add(
-                coreDelButton =
-                        new GuiImageButton(this.getGuiLeft() + 104, coreBtnRowY, 0, 7, images));
-        coreButtons.add(
-                coreViewButton =
-                        new GuiImageButton(this.getGuiLeft() + 121, coreBtnRowY, 1, 12, images));
-
-        coreButtons.forEach(
-                btn -> {
-                    addButton(btn);
-                    btn.recalculateY(this.rows);
-                });
+    private ThemedIconButton addCoreButton(int id, int x, int y, TerminalIcon icon) {
+        return this.addButton(
+                new ThemedIconButton(id, this.guiLeft + x, y, icon, this.getAccent()));
     }
 
     @Override
@@ -105,15 +98,10 @@ public class GuiArcaneInscriber extends GuiArcaneTerminal {
                         .lang()
                         .guiVisRequired()
                         .getLocalizedKey(this.visRequired > -1 ? this.visRequired : 0),
-                60,
-                this.getYSize() - 168,
-                4210752);
-        this.fontRenderer.drawString(
-                ThEApi.instance().lang().guiArcaneInscriber().getLocalizedKey(), 8, 6, 4210752);
-        this.fontRenderer.drawString(
-                I18n.format("container.inventory"), 8, this.getYSize() - 91, 4210752);
-
-        if (this.scrollBar != null) this.scrollBar.draw(this);
+                35,
+                this.getYSize() - 167,
+                this.visRequired > 0 ? TerminalTheme.TEXT : TerminalTheme.TEXT_DIM);
+        this.drawLabels(ThEApi.instance().lang().guiArcaneInscriber().getLocalizedKey());
 
         ItemStack knowledgeCore = this.container.getInventory("upgrades").getStackInSlot(0);
         boolean hasArcaneRecipe = ((ContainerArcaneInscriber) this.container).recipeIsArcane;
@@ -122,18 +110,18 @@ public class GuiArcaneInscriber extends GuiArcaneTerminal {
         boolean recipeExists = KnowledgeCoreUtil.hasRecipe(knowledgeCore, result.getItem());
         boolean currentIsBlank = knowledgeCore.getItem().getClass() != ItemKnowledgeCore.class;
         if (!knowledgeCore.isEmpty()) {
-            renderButton(coreAddButton, hasRecipe && hasArcaneRecipe && !recipeExists);
+            coreAddButton.enabled = hasRecipe && hasArcaneRecipe && !recipeExists;
             if (currentIsBlank) {
-                renderButton(coreViewButton, false);
-                renderButton(coreDelButton, false);
+                coreViewButton.enabled = false;
+                coreDelButton.enabled = false;
                 if ((coreViewButton.isHovered() || coreDelButton.isHovered()))
                     renderText(
                             ThEApi.instance().lang().guiKnowledgeCoreBlank().getLocalizedKey(),
                             mouseX,
                             mouseY);
             } else {
-                renderButton(coreViewButton, true);
-                renderButton(coreDelButton, true);
+                coreViewButton.enabled = true;
+                coreDelButton.enabled = true;
             }
             if (coreAddButton.isHovered()) {
                 if (hasRecipe) {
@@ -154,9 +142,9 @@ public class GuiArcaneInscriber extends GuiArcaneTerminal {
                             mouseY);
             }
         } else {
-            renderButton(coreAddButton, false);
-            renderButton(coreViewButton, false);
-            renderButton(coreDelButton, false);
+            coreAddButton.enabled = false;
+            coreViewButton.enabled = false;
+            coreDelButton.enabled = false;
             if ((coreViewButton.isHovered()
                     || coreDelButton.isHovered()
                     || coreAddButton.isHovered()))
@@ -167,25 +155,16 @@ public class GuiArcaneInscriber extends GuiArcaneTerminal {
         }
     }
 
-    protected void renderButton(GuiImageButton button, boolean enabled) {
-        button.enabled = enabled;
-        if (enabled) {
-            button.setButtonAlpha(1.0F, 1.0F);
-            if (button == coreDelButton) coreDelButton.setImageAlpha(1.0F, 1.0F);
-            else
-                button.setAllImages(
-                        images, (button == coreViewButton) ? button.width : 0, button.height * 11);
-        } else {
-            coreDelButton.setImageAlpha(0.5F, 0.5F);
-            if (button == coreDelButton) coreDelButton.setImageAlpha(0.5F, 0.5F);
-            else
-                button.setAllImages(
-                        images, (button == coreViewButton) ? button.width : 0, button.height * 12);
-        }
+    /** Only an arcane recipe can be written into a knowledge core. */
+    @Override
+    protected boolean isResultReady() {
+        return ((ContainerArcaneInscriber) this.container).recipeIsArcane
+                && !this.container.getInventory("result").getStackInSlot(0).isEmpty();
     }
 
     protected void renderText(String text, int x, int y) {
-        this.drawCenteredString(
-                mc.fontRenderer, text, x - this.getGuiLeft(), y - this.getGuiTop() - 5, 0x00e6ac);
+        this.drawHoveringText(text, x - this.getGuiLeft(), y - this.getGuiTop());
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.color(1f, 1f, 1f, 1f);
     }
 }

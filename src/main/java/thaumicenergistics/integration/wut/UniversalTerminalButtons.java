@@ -16,6 +16,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
+import thaumicenergistics.client.gui.theme.TerminalTheme;
 import thaumicenergistics.integration.appeng.grid.ThEWirelessTerminalHost;
 
 import java.util.List;
@@ -42,6 +43,13 @@ class UniversalTerminalButtons implements UniversalTerminal.ModeButtons {
                         buttons,
                         ThEUniversalTerminal.getMode(host.getGui()),
                         host.getItemStack());
+        byte current = ThEUniversalTerminal.getMode(host.getGui());
+        for (Byte2ObjectMap.Entry<TooltipButton> mode : this.modes.byte2ObjectEntrySet()) {
+            TooltipButton original = mode.getValue();
+            TooltipButton themed = new ThemedModeButton(original, mode.getByteKey(), current);
+            buttons.set(buttons.indexOf(original), themed);
+            mode.setValue(themed);
+        }
         this.toggle = this.modes.remove(TOGGLE);
     }
 
@@ -73,5 +81,33 @@ class UniversalTerminalButtons implements UniversalTerminal.ModeButtons {
                         this.host.isBaubleSlot() ? 1 : 0,
                         Integer.MIN_VALUE),
                 mode);
+    }
+
+    /** The button of the universal terminal on the background of our own buttons. */
+    private static class ThemedModeButton extends TooltipButton {
+
+        ThemedModeButton(TooltipButton original, byte mode, byte current) {
+            super(original.x, original.y, mode, current);
+            this.visible = original.visible;
+        }
+
+        @Override
+        public void drawButton(Minecraft mc, int mouseX, int mouseY, float partialTicks) {
+            this.hovered =
+                    mouseX >= this.x
+                            && mouseY >= this.y
+                            && mouseX < this.x + this.width
+                            && mouseY < this.y + this.height;
+            super.drawButton(mc, mouseX, mouseY, partialTicks);
+        }
+
+        @Override
+        protected void draw(String id) {
+            if (id.equals("button")) {
+                TerminalTheme.drawTile(this.x, this.y, true, this.hovered);
+            } else {
+                super.draw(id);
+            }
+        }
     }
 }

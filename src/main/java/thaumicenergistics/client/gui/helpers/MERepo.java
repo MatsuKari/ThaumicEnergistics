@@ -50,7 +50,7 @@ public class MERepo<T extends IAEStack<T>> {
     private ArrayList<T> view = new ArrayList<>();
 
     /** Keyed by the kind of stack, the amount is not part of its equality. */
-    private final Map<T, String> names = new HashMap<>();
+    private final Map<IAEStack<?>, String> names = new HashMap<>();
 
     /** All lines of each tooltip in one lower case text. */
     private final Map<T, String> tooltips = new HashMap<>();
@@ -216,26 +216,27 @@ public class MERepo<T extends IAEStack<T>> {
 
         ThEItemSorters.setDirection(sortDir);
         ThEItemSorters.init();
+        ThEItemSorters.setNames(this::getName);
 
         view.sort(getComparator(sortOrder));
     }
 
-    private Comparator<T> getComparator(SortOrder sortBy) {
-        if (sortBy == SortOrder.AMOUNT) return ThEItemSorters.CONFIG_BASED_SORT_BY_SIZE::compare;
-        if (sortBy == SortOrder.INVTWEAKS && ThEItemSorters.hasInvTweaks())
-            return ThEItemSorters.CONFIG_BASED_SORT_BY_INV_TWEAKS::compare;
-
-        Comparator<T> c = Comparator.comparing(this::getName, String.CASE_INSENSITIVE_ORDER);
-        if (sortBy == SortOrder.MOD) {
-            Comparator<T> byMod =
-                    Comparator.comparing(AEUtil::getModID, String.CASE_INSENSITIVE_ORDER);
-            c = byMod.thenComparing(c);
+    /** RandomComplement wraps this method, it has to stay static and keep its signature. */
+    private static Comparator<IAEStack<?>> getComparator(SortOrder sortBy) {
+        switch (sortBy) {
+            case MOD:
+                return ThEItemSorters.CONFIG_BASED_SORT_BY_MOD;
+            case AMOUNT:
+                return ThEItemSorters.CONFIG_BASED_SORT_BY_SIZE;
+            case INVTWEAKS:
+                return ThEItemSorters.CONFIG_BASED_SORT_BY_INV_TWEAKS;
+            default:
+                return ThEItemSorters.CONFIG_BASED_SORT_BY_NAME;
         }
-        return sortDir == SortDir.ASCENDING ? c : c.reversed();
     }
 
     /** Asking an item for its name is slow, and sorting needs each name about a dozen times. */
-    private String getName(T stack) {
+    private String getName(IAEStack<?> stack) {
         return this.names.computeIfAbsent(
                 stack,
                 s ->

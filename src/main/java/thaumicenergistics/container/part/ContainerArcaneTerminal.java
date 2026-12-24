@@ -26,6 +26,7 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.NonNullList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -49,6 +50,7 @@ import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.ContainerBaseTerminal;
 import thaumicenergistics.container.DummyContainer;
 import thaumicenergistics.container.ICraftingContainer;
+import thaumicenergistics.container.IPartContainer;
 import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.ThETerminalNetworkSync;
 import thaumicenergistics.container.crafting.ContainerCraftAmountBridge;
@@ -64,6 +66,9 @@ import thaumicenergistics.network.packets.PacketInvHeldUpdate;
 import thaumicenergistics.network.packets.PacketMEItemUpdate;
 import thaumicenergistics.network.packets.PacketUIAction;
 import thaumicenergistics.network.packets.PacketVisUpdate;
+import thaumicenergistics.part.PartBase;
+import thaumicenergistics.part.PartSharedTerminal;
+import thaumicenergistics.part.PartWirelessTerminal;
 import thaumicenergistics.util.*;
 import thaumicenergistics.util.inventory.ThEInternalInventory;
 
@@ -76,9 +81,12 @@ import javax.annotation.Nonnull;
  * @author Alex811
  */
 public class ContainerArcaneTerminal extends ContainerBaseTerminal
-        implements IMEMonitorHandlerReceiver<IAEItemStack>, ICraftingContainer {
+        implements IMEMonitorHandlerReceiver<IAEItemStack>, ICraftingContainer, IPartContainer {
 
     public IRecipe recipe;
+
+    /** Other mods read this field, so it is never null: see {@link PartWirelessTerminal}. */
+    protected PartSharedTerminal part;
 
     protected IItemStorageChannel channel;
     protected IMEMonitor<IAEItemStack> monitor;
@@ -109,6 +117,7 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
 
     public ContainerArcaneTerminal(EntityPlayer player, IThEGuiHost host) {
         super(player, host);
+        this.part = PartWirelessTerminal.of(host);
         this.playerSource = new ThEActionSource(player);
 
         if (ForgeUtil.isServer()) {
@@ -129,6 +138,11 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
     @Override
     protected AESettings.SUBJECT getAESettingSubject() {
         return AESettings.SUBJECT.ARCANE_TERMINAL;
+    }
+
+    @Override
+    public PartBase getPart() {
+        return this.part;
     }
 
     @Override
@@ -293,6 +307,12 @@ public class ContainerArcaneTerminal extends ContainerBaseTerminal
         if (!ForgeUtil.isServer()) return;
 
         if (this.isValidContainer()) {
+            // RandomComplement hooks into this call to getTile, it has to stay in this method.
+            TileEntity terminal = this.part.getTile();
+            if (terminal != null
+                    && terminal.getWorld().getTileEntity(terminal.getPos()) != terminal) {
+                this.setValidContainer(false);
+            }
             this.tickHost();
             // Mirrors AE2's own ContainerMEMonitorable: if the grid handed us back a different
             // monitor instance than the one we're subscribed to (or none at all), don't try to

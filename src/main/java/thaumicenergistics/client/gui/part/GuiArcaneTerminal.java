@@ -11,6 +11,7 @@ import appeng.core.localization.GuiText;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
@@ -19,7 +20,6 @@ import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.inventory.Slot;
 import net.minecraft.util.ResourceLocation;
 
-import org.dv.minecraft.thaumicenergistics.Reference;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -27,6 +27,9 @@ import thaumicenergistics.api.ThEApi;
 import thaumicenergistics.client.gui.component.GuiSearchField;
 import thaumicenergistics.client.gui.helpers.GuiScrollBar;
 import thaumicenergistics.client.gui.helpers.MERepo;
+import thaumicenergistics.client.gui.theme.TerminalTheme;
+import thaumicenergistics.client.gui.theme.ThemedSettingButton;
+import thaumicenergistics.client.gui.theme.ThemedStatusButton;
 import thaumicenergistics.config.ThEConfig;
 import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.part.ContainerArcaneTerminal;
@@ -41,7 +44,6 @@ import thaumicenergistics.network.packets.PacketOpenGUI;
 import thaumicenergistics.network.packets.PacketUIAction;
 import thaumicenergistics.util.AEUtil;
 
-import java.awt.*;
 import java.io.IOException;
 import java.util.List;
 import java.util.stream.Stream;
@@ -51,9 +53,6 @@ import java.util.stream.Stream;
  * @author Alex811
  */
 public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemStorageChannel> {
-
-    private static final ResourceLocation BACKGROUND =
-            new ResourceLocation(Reference.MOD_ID, "textures/gui/arcane_crafting_no_side.png");
 
     protected ContainerArcaneTerminal container;
 
@@ -114,8 +113,13 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
     }
 
     @Override
+    protected int getAccent() {
+        return TerminalTheme.CYAN;
+    }
+
+    @Override
     public void initGui() {
-        this.xSize = 201;
+        this.xSize = TerminalTheme.WIDTH;
         this.ySize = 190;
 
         double remainingY = this.height - this.ySize;
@@ -140,60 +144,45 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
 
         this.searchField =
                 new GuiSearchField(
-                        this.fontRenderer, this.getGuiLeft() + 98, this.getGuiTop() + 6, 70, 10);
+                        this.fontRenderer, this.getGuiLeft() + 100, this.getGuiTop() + 5, 67, 10);
         this.searchField.setVisible(true);
         this.searchField.setMaxStringLength(25);
-        this.searchField.setTextColor(0xFFFFFF);
+        this.searchField.setEnableBackgroundDrawing(false);
+        this.searchField.setTextColor(TerminalTheme.TEXT);
+        this.searchField.setCursorColor(this.getAccent());
 
         this.initSearchField();
 
         IConfigManager cm = this.getConfigManager();
 
         this.sortByButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 8,
-                        Settings.SORT_BY,
-                        cm.getSetting(Settings.SORT_BY));
+                this.createSettingButton(0, Settings.SORT_BY, cm.getSetting(Settings.SORT_BY));
         this.viewItemsButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 28,
-                        Settings.VIEW_MODE,
-                        cm.getSetting(Settings.VIEW_MODE));
+                this.createSettingButton(1, Settings.VIEW_MODE, cm.getSetting(Settings.VIEW_MODE));
         this.sortDirButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 48,
-                        Settings.SORT_DIRECTION,
-                        cm.getSetting(Settings.SORT_DIRECTION));
+                this.createSettingButton(
+                        2, Settings.SORT_DIRECTION, cm.getSetting(Settings.SORT_DIRECTION));
         this.searchModeButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 68,
-                        Settings.SEARCH_MODE,
-                        ThEApi.instance().config().searchBoxMode());
+                this.createSettingButton(
+                        3, Settings.SEARCH_MODE, ThEApi.instance().config().searchBoxMode());
         this.terminalSizeButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 88,
-                        Settings.TERMINAL_STYLE,
-                        ThEApi.instance().config().terminalStyle());
+                this.createSettingButton(
+                        4, Settings.TERMINAL_STYLE, ThEApi.instance().config().terminalStyle());
         this.clearButton =
-                new GuiImgButton(
-                        this.getGuiLeft() + 87,
-                        this.getGuiTop() + this.getYSize() - 156,
+                new ThemedSettingButton(
+                        this.getGuiLeft() + 88,
+                        this.getGuiTop() + this.getYSize() - 155,
                         Settings.ACTIONS,
-                        ActionItems.STASH);
+                        ActionItems.STASH,
+                        this.getAccent());
         this.clearButton.setHalfSize(true);
         this.craftingStatusBtn =
-                new GuiTabButton(
-                        this.guiLeft + 170,
-                        this.guiTop - 4,
-                        2 + 11 * 16,
+                new ThemedStatusButton(
+                        this.guiLeft + 176,
+                        this.guiTop + 2,
                         GuiText.CraftingStatus.getLocal(),
-                        this.itemRender);
-        this.craftingStatusBtn.setHideEdge(13);
+                        this.itemRender,
+                        this.getAccent());
 
         this.addButton(this.sortByButton);
         this.addButton(this.viewItemsButton);
@@ -234,45 +223,69 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
                                 getVisIfSet(this.visRequired),
                                 (int) (getVisIfSet(this.visAvailable))),
                 35,
-                this.getYSize() - 168,
-                this.visRequired > this.visAvailable ? Color.RED.getRGB() : 4210752);
+                this.getYSize() - 167,
+                this.visRequired > this.visAvailable
+                        ? TerminalTheme.WARNING
+                        : this.visRequired > 0 ? TerminalTheme.TEXT : TerminalTheme.TEXT_DIM);
 
-        if (this.discount > 0f)
-            this.fontRenderer.drawString(
+        if (this.discount > 0f) {
+            String text =
                     ThEApi.instance()
                             .lang()
                             .guiVisDiscount()
-                            .getLocalizedKey((int) (this.discount * 100)),
-                    90,
-                    this.getYSize() - 94,
-                    4210752);
+                            .getLocalizedKey((int) (this.discount * 100));
+            this.fontRenderer.drawString(
+                    text,
+                    169 - this.fontRenderer.getStringWidth(text),
+                    this.getYSize() - 91,
+                    TerminalTheme.GOLD);
+        }
 
-        this.fontRenderer.drawString(
-                ThEApi.instance().lang().guiArcaneTerminal().getLocalizedKey(), 8, 6, 4210752);
-        this.fontRenderer.drawString(
-                I18n.format("container.inventory"), 8, this.getYSize() - 91, 4210752);
+        this.drawLabels(ThEApi.instance().lang().guiArcaneTerminal().getLocalizedKey());
+    }
 
-        if (this.scrollBar != null) this.scrollBar.draw(this);
+    protected void drawLabels(String title) {
+        this.fontRenderer.drawString(title, 8, 5, TerminalTheme.TEXT);
+        this.fontRenderer.drawString(
+                I18n.format("container.inventory"),
+                8,
+                this.getYSize() - 91,
+                TerminalTheme.TEXT_DIM);
+
+        if (this.scrollBar != null) this.scrollBar.draw(this.getAccent());
+    }
+
+    /** Whether the matrix holds something that can be made right now. */
+    protected boolean isResultReady() {
+        return !this.container.getInventory("result").getStackInSlot(0).isEmpty()
+                && this.visRequired * (1f - this.discount) <= this.visAvailable;
     }
 
     @Override
     protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
-        this.mc.getTextureManager().bindTexture(this.getGuiBackground());
-        this.drawTexturedModalRect(this.guiLeft, this.guiTop, 0, 0, this.getXSize(), 18);
+        int accent = this.getAccent();
+        TerminalTheme.drawPanel(
+                this.getGuiBackground(), this.guiLeft, this.guiTop, this.rows, 173, accent);
+        TerminalTheme.drawResult(
+                this.guiLeft + 116,
+                this.guiTop + this.getYSize() - 136,
+                this.isResultReady(),
+                accent);
+        TerminalTheme.drawConduit(
+                this.guiLeft, this.guiTop + this.getYSize() - 82, this.isActive(), accent);
 
-        for (int i = 0; i < this.rows; i++)
-            this.drawTexturedModalRect(
-                    this.guiLeft, this.guiTop + 18 + i * 18, 0, 18, this.getXSize(), 18);
-
-        this.drawTexturedModalRect(
-                this.guiLeft,
-                this.guiTop + 16 + this.rows * 18,
-                0,
-                106 - 18 - 18,
-                this.getXSize(),
-                99 + 77);
-
+        boolean focused = this.searchField.isFocused();
+        TerminalTheme.drawField(
+                this.guiLeft + 97, this.guiTop + 2, 73, 12, focused ? accent : TerminalTheme.LINE);
+        if (!focused && this.searchField.getText().isEmpty())
+            this.fontRenderer.drawString(
+                    this.fontRenderer.trimStringToWidth(
+                            I18n.format("itemGroup.search"), this.searchField.width),
+                    this.searchField.x,
+                    this.searchField.y,
+                    TerminalTheme.TEXT_DIM);
         this.searchField.drawTextBox();
+        GlStateManager.color(1f, 1f, 1f, 1f);
     }
 
     @Override
@@ -401,7 +414,7 @@ public class GuiArcaneTerminal extends GuiAbstractTerminal<IAEItemStack, IItemSt
 
     @Override
     protected ResourceLocation getGuiBackground() {
-        return BACKGROUND;
+        return TerminalTheme.ARCANE;
     }
 
     @Override

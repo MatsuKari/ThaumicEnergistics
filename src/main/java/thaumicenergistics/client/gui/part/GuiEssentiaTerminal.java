@@ -22,12 +22,12 @@ import thaumicenergistics.api.storage.IAEEssentiaStack;
 import thaumicenergistics.api.storage.IEssentiaStorageChannel;
 import thaumicenergistics.client.gui.helpers.GuiScrollBar;
 import thaumicenergistics.client.gui.helpers.MERepo;
+import thaumicenergistics.client.gui.theme.TerminalTheme;
 import thaumicenergistics.config.ThEConfig;
 import thaumicenergistics.container.ActionType;
 import thaumicenergistics.container.ContainerBaseTerminal;
 import thaumicenergistics.container.slot.SlotME;
 import thaumicenergistics.container.slot.ThESlot;
-import thaumicenergistics.init.ModGlobals;
 import thaumicenergistics.network.PacketHandler;
 import thaumicenergistics.network.packets.PacketSettingChange;
 import thaumicenergistics.network.packets.PacketUIAction;
@@ -40,9 +40,6 @@ import java.io.IOException;
  */
 public class GuiEssentiaTerminal
         extends GuiAbstractTerminal<IAEEssentiaStack, IEssentiaStorageChannel> {
-
-    private static final ResourceLocation BACKGROUND =
-            new ResourceLocation(ModGlobals.MOD_ID_AE2, "textures/guis/terminal.png");
 
     private GuiScrollBar scrollBar;
     private GuiImgButton sortByButton;
@@ -57,7 +54,7 @@ public class GuiEssentiaTerminal
 
     @Override
     public void initGui() {
-        this.xSize = 197;
+        this.xSize = TerminalTheme.WIDTH;
         this.ySize = 114;
 
         double remainingY = this.height - this.ySize;
@@ -74,7 +71,7 @@ public class GuiEssentiaTerminal
         this.updateScroll();
 
         this.inventorySlots.inventorySlots.removeIf(slot -> slot instanceof SlotME);
-        this.addTerminalSlots(9, 18);
+        this.addTerminalSlots(8, 18);
 
         this.buttonList.clear();
         super.initGui();
@@ -82,23 +79,13 @@ public class GuiEssentiaTerminal
         IConfigManager cm = this.getConfigManager();
 
         this.sortByButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 8,
-                        Settings.SORT_BY,
-                        cm.getSetting(Settings.SORT_BY));
+                this.createSettingButton(0, Settings.SORT_BY, cm.getSetting(Settings.SORT_BY));
         this.sortDirButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 28,
-                        Settings.SORT_DIRECTION,
-                        cm.getSetting(Settings.SORT_DIRECTION));
+                this.createSettingButton(
+                        1, Settings.SORT_DIRECTION, cm.getSetting(Settings.SORT_DIRECTION));
         this.terminalSizeButton =
-                new GuiImgButton(
-                        this.getGuiLeft() - 18,
-                        this.getGuiTop() + 48,
-                        Settings.TERMINAL_STYLE,
-                        ThEApi.instance().config().terminalStyle());
+                this.createSettingButton(
+                        2, Settings.TERMINAL_STYLE, ThEApi.instance().config().terminalStyle());
 
         this.addButton(this.sortByButton);
         this.addButton(this.sortDirButton);
@@ -128,34 +115,28 @@ public class GuiEssentiaTerminal
 
     @Override
     protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
-        this.mc.getTextureManager().bindTexture(this.getGuiBackground());
-        this.drawTexturedModalRect(this.guiLeft, this.guiTop, 0, 0, this.getXSize(), 18);
-        // Hide Search
-        this.drawTexturedModalRect(this.guiLeft + 100, this.guiTop, 5, 0, 70, 16);
-        this.drawTexturedModalRect(this.guiLeft + 50, this.guiTop, 5, 0, 70, 16);
-
-        for (int i = 0; i < this.rows; i++)
-            this.drawTexturedModalRect(
-                    this.guiLeft, this.guiTop + 18 + i * 18, 0, 18, this.getXSize(), 18);
-
-        this.drawTexturedModalRect(
-                this.guiLeft,
-                this.guiTop + 16 + this.rows * 18,
-                0,
-                106 - 18 - 18,
-                this.getXSize(),
-                99 + 77);
+        int accent = this.getAccent();
+        TerminalTheme.drawPanel(
+                this.getGuiBackground(), this.guiLeft, this.guiTop, this.rows, 97, accent);
+        TerminalTheme.drawConduit(
+                this.guiLeft, this.guiTop + this.getYSize() - 82, this.isActive(), accent);
     }
 
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         super.drawGuiContainerForegroundLayer(mouseX, mouseY);
         this.fontRenderer.drawString(
-                ThEApi.instance().lang().guiEssentiaTerminal().getLocalizedKey(), 8, 6, 4210752);
+                ThEApi.instance().lang().guiEssentiaTerminal().getLocalizedKey(),
+                8,
+                5,
+                TerminalTheme.TEXT);
         this.fontRenderer.drawString(
-                I18n.format("container.inventory"), 8, this.getYSize() - 93, 4210752);
+                I18n.format("container.inventory"),
+                8,
+                this.getYSize() - 92,
+                TerminalTheme.TEXT_DIM);
 
-        if (this.scrollBar != null) this.scrollBar.draw(this);
+        if (this.scrollBar != null) this.scrollBar.draw(this.getAccent());
     }
 
     @Override
@@ -270,6 +251,6 @@ public class GuiEssentiaTerminal
 
     @Override
     protected ResourceLocation getGuiBackground() {
-        return BACKGROUND;
+        return TerminalTheme.ESSENTIA;
     }
 }

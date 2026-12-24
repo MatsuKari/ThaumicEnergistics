@@ -1,5 +1,6 @@
 package thaumicenergistics.client.gui.part;
 
+import appeng.api.config.Settings;
 import appeng.api.implementations.IPowerChannelState;
 import appeng.api.storage.IStorageChannel;
 import appeng.api.storage.data.IAEStack;
@@ -9,6 +10,8 @@ import net.minecraft.inventory.Slot;
 
 import thaumicenergistics.client.gui.GuiConfigurable;
 import thaumicenergistics.client.gui.helpers.MERepo;
+import thaumicenergistics.client.gui.theme.TerminalTheme;
+import thaumicenergistics.client.gui.theme.ThemedSettingButton;
 import thaumicenergistics.container.ContainerBaseTerminal;
 import thaumicenergistics.container.IThEGuiHost;
 import thaumicenergistics.container.slot.SlotME;
@@ -28,6 +31,8 @@ import javax.annotation.Nullable;
 public abstract class GuiAbstractTerminal<T extends IAEStack<T>, C extends IStorageChannel<T>>
         extends GuiConfigurable implements IPowerChannelState {
 
+    private static final int SLOT_HIGHLIGHT = 0x80FFFFFF;
+
     protected ContainerBaseTerminal container;
     protected MERepo<T> repo;
 
@@ -41,6 +46,26 @@ public abstract class GuiAbstractTerminal<T extends IAEStack<T>, C extends IStor
 
     public MERepo<T> getRepo() {
         return this.repo;
+    }
+
+    /** The colour that sets this terminal apart from the others. */
+    protected int getAccent() {
+        return TerminalTheme.VIOLET;
+    }
+
+    protected ThemedSettingButton createSettingButton(int row, Settings setting, Enum<?> value) {
+        return new ThemedSettingButton(
+                this.guiLeft - 18, this.guiTop + 8 + 20 * row, setting, value, this.getAccent());
+    }
+
+    /** Vanilla highlights the slot under the mouse in white, which is too bright on dark slots. */
+    @Override
+    protected void drawGradientRect(
+            int left, int top, int right, int bottom, int startColor, int endColor) {
+        if (startColor == SLOT_HIGHLIGHT && endColor == SLOT_HIGHLIGHT) {
+            startColor = endColor = TerminalTheme.withAlpha(this.getAccent(), 0.4f);
+        }
+        super.drawGradientRect(left, top, right, bottom, startColor, endColor);
     }
 
     /** Call it at the end of initGui, the position depends on the other buttons. */

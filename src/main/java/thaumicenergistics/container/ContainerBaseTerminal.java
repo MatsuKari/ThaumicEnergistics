@@ -7,6 +7,8 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import thaumicenergistics.part.PartBase;
+import thaumicenergistics.part.PartWirelessTerminal;
 import thaumicenergistics.util.ForgeUtil;
 
 /**
@@ -30,6 +32,11 @@ public abstract class ContainerBaseTerminal extends ContainerBaseConfigurable {
 
     public IThEGuiHost getHost() {
         return this.host;
+    }
+
+    /** AE2 Fluid Crafting reaches the network through this. */
+    public PartBase getPart() {
+        return PartWirelessTerminal.of(this.host);
     }
 
     /**

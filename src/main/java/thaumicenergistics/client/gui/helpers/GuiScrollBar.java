@@ -1,10 +1,6 @@
 package thaumicenergistics.client.gui.helpers;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.util.ResourceLocation;
-
-import thaumicenergistics.client.gui.GuiBase;
+import thaumicenergistics.client.gui.theme.TerminalTheme;
 
 /**
  * @author BrockWS
@@ -26,21 +22,13 @@ public class GuiScrollBar {
         this.height = height;
     }
 
-    public void draw(GuiBase gui) {
-        Minecraft.getMinecraft()
-                .getTextureManager()
-                .bindTexture(
-                        new ResourceLocation(
-                                "minecraft", "textures/gui/container/creative_inventory/tabs.png"));
-        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
-
-        if (this.getRange() == 0) { // We don't need to scroll
-            gui.drawTexturedModalRect(this.x, this.y, 244, 0, 12, 15);
-        } else {
-            int offset =
-                    (this.currentPosition - this.minScroll) * (this.height - 15) / this.getRange();
-            gui.drawTexturedModalRect(this.x, this.y + offset, 232, 0, 12, 15);
-        }
+    public void draw(int accent) {
+        int range = this.getRange();
+        int offset =
+                range == 0
+                        ? 0
+                        : (this.currentPosition - this.minScroll) * (this.height - 15) / range;
+        TerminalTheme.drawScrollThumb(this.x + 7, this.y + offset, range > 0, accent);
     }
 
     public void wheel(float delta) {

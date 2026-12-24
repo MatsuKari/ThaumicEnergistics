@@ -1,3 +1,17 @@
+# 2026/12/24 - 2.8.0
+
+## Features
+
+* New look for the Essentia Terminal, the Arcane Terminal and the Arcane Inscriber, wired and
+  wireless: flat dark panels with an accent colour for each terminal, a magic circle that turns
+  while there is something to craft and runes that show whether the terminal is connected
+* All of it is drawn from `textures/gui/terminal/`, so resource packs can change it
+
+## Bugs
+
+* The terminals open again with RandomComplement installed, which 2.7.0 broke
+* Fluid actions of AE2 Fluid Crafting can reach the network from every terminal
+
 # 2026/12/23 - 2.7.0
 
 ## Features
